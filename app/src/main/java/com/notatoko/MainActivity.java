@@ -2,6 +2,9 @@ package com.notatoko;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -15,8 +18,13 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -27,6 +35,16 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final int MENU_SAVE = 1;
     private static final int MENU_HISTORY = 2;
     private static final int MENU_DELETE_LAST = 3;
+    private static final int MENU_EXPORT_PDF = 4;
+    private static final int MENU_EXPORT_EXCEL = 5;
+
+    // Kode permintaan untuk dialog "Simpan ke..." bawaan Android
+    private static final int REQUEST_PDF = 101;
+    private static final int REQUEST_EXCEL = 102;
+
+    private static final String MIME_PDF = "application/pdf";
+    private static final String MIME_EXCEL =
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final List<NotaDraft> cards = new ArrayList<>();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -38,6 +56,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private LinearLayout cardList;
     private HistoryDialog history;
     private boolean saving;
+    private PoReport pendingExport;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -154,7 +173,9 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         Menu menu = popup.getMenu();
         menu.add(0, MENU_SAVE, 0, R.string.action_save_sqlite);
         menu.add(0, MENU_HISTORY, 1, R.string.action_history_sqlite);
-        menu.add(0, MENU_DELETE_LAST, 2, R.string.action_delete_last);
+        menu.add(0, MENU_EXPORT_PDF, 2, R.string.action_export_pdf);
+        menu.add(0, MENU_EXPORT_EXCEL, 3, R.string.action_export_excel);
+        menu.add(0, MENU_DELETE_LAST, 4, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case MENU_SAVE:
@@ -162,6 +183,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     return true;
                 case MENU_HISTORY:
                     openHistory();
+                    return true;
+                case MENU_EXPORT_PDF:
+                    chooseExportFile(REQUEST_PDF, MIME_PDF, ".pdf");
+                    return true;
+                case MENU_EXPORT_EXCEL:
+                    chooseExportFile(REQUEST_EXCEL, MIME_EXCEL, ".xlsx");
                     return true;
                 case MENU_DELETE_LAST:
                     confirmRemoveLast();
@@ -222,6 +249,62 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     toast("Gagal menyimpan SQLite: " + e.getMessage());
                 });
             }
+        });
+    }
+
+    /** Pengguna memilih sendiri folder tujuan, jadi tidak perlu izin penyimpanan. */
+    private void chooseExportFile(int request, String mime, String extension) {
+        List<NotaDraft> filled = filledCards();
+        if (filled.isEmpty()) {
+            toast("Tidak ada data nota untuk diexport. Isi minimal 1 tabel.");
+            return;
+        }
+        pendingExport = new PoReport(filled);
+
+        String title = header.titleInput.getText().toString()
+                .replaceAll("[^a-zA-Z0-9_\\- ]", "").trim();
+        String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        String name = "PO Telur " + (title.isEmpty() ? "" : title + " ") + date + extension;
+
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mime);
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        try {
+            startActivityForResult(intent, request);
+        } catch (ActivityNotFoundException e) {
+            toast("HP ini tidak punya pengelola file untuk menyimpan.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != REQUEST_PDF && request != REQUEST_EXCEL) return;
+        PoReport report = pendingExport;
+        pendingExport = null;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (report == null) {
+            toast("Export terputus. Silakan ulangi.");
+            return;
+        }
+        Uri uri = data.getData();
+        io.execute(() -> {
+            String message;
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("file tidak bisa dibuka");
+                if (request == REQUEST_PDF) {
+                    PdfExporter.write(report, out);
+                    message = "File PDF tersimpan.";
+                } else {
+                    XlsxExporter.write(report, out);
+                    message = "File Excel tersimpan.";
+                }
+            } catch (IOException | RuntimeException e) {
+                message = "Gagal export: " + e.getMessage();
+            }
+            String shown = message;
+            runOnUiThread(() -> toast(shown));
         });
     }
 

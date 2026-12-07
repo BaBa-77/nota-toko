@@ -38,4 +38,6 @@
     <string name="action_close">Tutup</string>
     <string name="action_delete_history">Hapus file SQLite</string>
     <string name="hint_group_title">Judul kelompok…</string>
+    <string name="action_export_pdf">Export ke PDF</string>
+    <string name="action_export_excel">Export ke Excel</string>
 </resources>
