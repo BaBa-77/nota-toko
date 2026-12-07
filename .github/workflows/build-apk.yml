@@ -44,6 +44,11 @@ jobs:
       - name: Build APK
         run: |
           source "$HOME/venv/bin/activate"
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          # Buildozer salah menulis nama build-tools versi rc, sehingga gagal terpasang.
+          # Putaran pertama mengunduh SDK (boleh gagal), lalu pasang versi stabil.
+          yes | buildozer -v android debug || true
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;36.0.0"
           yes | buildozer -v android debug
 
       - uses: actions/upload-artifact@v6
