@@ -3,12 +3,14 @@ package com.notatoko;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.EditText;
@@ -27,8 +29,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Supplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class MainActivity extends Activity implements HistoryDialog.Actions {
 
@@ -80,16 +82,19 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         LinearLayout root = ui.column();
         root.setBackgroundColor(Ui.BG);
         // Hindari status bar, tombol navigasi, dan keyboard (wajib sejak Android 15).
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
-                return WindowInsets.CONSUMED;
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    v.setPadding(i.left, i.top, i.right, i.bottom);
+                    return WindowInsets.CONSUMED;
+                }
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return insets.consumeSystemWindowInsets();
             }
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets.consumeSystemWindowInsets();
         });
         // Agar kolom input tidak otomatis fokus saat aplikasi dibuka.
         root.setFocusableInTouchMode(true);
@@ -108,11 +113,21 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         bar.setBackgroundColor(Ui.CARD);
         bar.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         TextView add = ui.button(getString(R.string.action_add_card), Ui.SKY, Ui.TEXT);
-        add.setOnClickListener(v -> addCard());
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addCard();
+            }
+        });
         bar.addView(add, ui.weight(1, ui.dp(48), 0));
         TextView menu = ui.button("☰", Ui.CELL, Ui.TEXT);
         menu.setContentDescription(getString(R.string.action_open_menu));
-        menu.setOnClickListener(this::showMenu);
+        menu.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showMenu(v);
+            }
+        });
         LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(ui.dp(56), ui.dp(48));
         menuParams.setMarginStart(ui.dp(8));
         bar.addView(menu, menuParams);
@@ -127,7 +142,19 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     private void addCardView(NotaDraft draft) {
-        View view = CardView.create(ui, draft, () -> header.update(cards), () -> confirmClear(draft));
+        Runnable onChanged = new Runnable() {
+            @Override
+            public void run() {
+                header.update(cards);
+            }
+        };
+        Runnable onClear = new Runnable() {
+            @Override
+            public void run() {
+                confirmClear(draft);
+            }
+        };
+        View view = CardView.create(ui, draft, onChanged, onClear);
         cardList.addView(view, ui.full(Ui.WRAP, 12));
     }
 
@@ -137,7 +164,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         addCardView(draft);
         header.update(cards);
         View last = cardList.getChildAt(cardList.getChildCount() - 1);
-        scroll.post(() -> scroll.smoothScrollTo(0, last.getTop()));
+        scroll.post(new Runnable() {
+            @Override
+            public void run() {
+                scroll.smoothScrollTo(0, last.getTop());
+            }
+        });
         toast("Tabel No. " + draft.nomorUrut + " ditambahkan.");
     }
 
@@ -145,10 +177,13 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         int no = draft.nomorUrut;
         confirm(getString(R.string.confirm_clear_title, no),
                 getString(R.string.confirm_clear_message, no),
-                getString(R.string.action_clear_card), () -> {
-                    draft.clear();
-                    renderCards();
-                    toast("Tabel No. " + no + " dikosongkan.");
+                getString(R.string.action_clear_card), new Runnable() {
+                    @Override
+                    public void run() {
+                        draft.clear();
+                        renderCards();
+                        toast("Tabel No. " + no + " dikosongkan.");
+                    }
                 });
     }
 
@@ -160,11 +195,14 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         int no = cards.get(cards.size() - 1).nomorUrut;
         confirm(getString(R.string.confirm_delete_last_title, no),
                 getString(R.string.confirm_delete_last_message, no),
-                getString(R.string.action_confirm_delete), () -> {
-                    cards.remove(cards.size() - 1);
-                    cardList.removeViewAt(cardList.getChildCount() - 1);
-                    header.update(cards);
-                    toast("Tabel terakhir dihapus. Total aktif: " + cards.size() + " tabel.");
+                getString(R.string.action_confirm_delete), new Runnable() {
+                    @Override
+                    public void run() {
+                        cards.remove(cards.size() - 1);
+                        cardList.removeViewAt(cardList.getChildCount() - 1);
+                        header.update(cards);
+                        toast("Tabel terakhir dihapus. Total aktif: " + cards.size() + " tabel.");
+                    }
                 });
     }
 
@@ -176,25 +214,28 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         menu.add(0, MENU_EXPORT_PDF, 2, R.string.action_export_pdf);
         menu.add(0, MENU_EXPORT_EXCEL, 3, R.string.action_export_excel);
         menu.add(0, MENU_DELETE_LAST, 4, R.string.action_delete_last);
-        popup.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case MENU_SAVE:
-                    onSaveClicked();
-                    return true;
-                case MENU_HISTORY:
-                    openHistory();
-                    return true;
-                case MENU_EXPORT_PDF:
-                    chooseExportFile(REQUEST_PDF, MIME_PDF, ".pdf");
-                    return true;
-                case MENU_EXPORT_EXCEL:
-                    chooseExportFile(REQUEST_EXCEL, MIME_EXCEL, ".xlsx");
-                    return true;
-                case MENU_DELETE_LAST:
-                    confirmRemoveLast();
-                    return true;
-                default:
-                    return false;
+        popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem item) {
+                switch (item.getItemId()) {
+                    case MENU_SAVE:
+                        onSaveClicked();
+                        return true;
+                    case MENU_HISTORY:
+                        openHistory();
+                        return true;
+                    case MENU_EXPORT_PDF:
+                        chooseExportFile(REQUEST_PDF, MIME_PDF, ".pdf");
+                        return true;
+                    case MENU_EXPORT_EXCEL:
+                        chooseExportFile(REQUEST_EXCEL, MIME_EXCEL, ".xlsx");
+                        return true;
+                    case MENU_DELETE_LAST:
+                        confirmRemoveLast();
+                        return true;
+                    default:
+                        return false;
+                }
             }
         });
         popup.show();
@@ -226,7 +267,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                 .setView(name)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.action_confirm_save,
-                        (d, w) -> save(name.getText().toString()))
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                save(name.getText().toString());
+                            }
+                        })
                 .show();
     }
 
@@ -234,20 +280,29 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         if (saving) return;
         List<NotaDraft> drafts = filledCards();
         saving = true;
-        io.execute(() -> {
-            try {
-                NotaRepository.Group saved = repository.save(title, drafts);
-                runOnUiThread(() -> {
-                    saving = false;
-                    header.titleInput.setText(saved.namaKelompok);
-                    toast("Tersimpan " + saved.tableCount + " tabel berisi data ke "
-                            + saved.fileName + ".");
-                });
-            } catch (RuntimeException e) {
-                runOnUiThread(() -> {
-                    saving = false;
-                    toast("Gagal menyimpan SQLite: " + e.getMessage());
-                });
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final NotaRepository.Group saved = repository.save(title, drafts);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            saving = false;
+                            header.titleInput.setText(saved.namaKelompok);
+                            toast("Tersimpan " + saved.tableCount + " tabel berisi data ke "
+                                    + saved.fileName + ".");
+                        }
+                    });
+                } catch (final RuntimeException e) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            saving = false;
+                            toast("Gagal menyimpan SQLite: " + e.getMessage());
+                        }
+                    });
+                }
             }
         });
     }
@@ -289,59 +344,97 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
             return;
         }
         Uri uri = data.getData();
-        io.execute(() -> {
-            String message;
-            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                if (out == null) throw new IOException("file tidak bisa dibuka");
-                if (request == REQUEST_PDF) {
-                    PdfExporter.write(report, out);
-                    message = "File PDF tersimpan.";
-                } else {
-                    XlsxExporter.write(report, out);
-                    message = "File Excel tersimpan.";
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                String message;
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException("file tidak bisa dibuka");
+                    if (request == REQUEST_PDF) {
+                        PdfExporter.write(report, out);
+                        message = "File PDF tersimpan.";
+                    } else {
+                        XlsxExporter.write(report, out);
+                        message = "File Excel tersimpan.";
+                    }
+                } catch (IOException | RuntimeException e) {
+                    message = "Gagal export: " + e.getMessage();
                 }
-            } catch (IOException | RuntimeException e) {
-                message = "Gagal export: " + e.getMessage();
+                final String shown = message;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        toast(shown);
+                    }
+                });
             }
-            String shown = message;
-            runOnUiThread(() -> toast(shown));
         });
     }
 
     private void openHistory() {
-        inBackground(repository::listGroups, groups -> {
-            history.showList(groups);
-            toast("Menampilkan " + groups.size() + " file SQLite kelompok nota.");
+        inBackground(new Supplier<List<NotaRepository.Group>>() {
+            @Override
+            public List<NotaRepository.Group> get() {
+                return repository.listGroups();
+            }
+        }, new Consumer<List<NotaRepository.Group>>() {
+            @Override
+            public void accept(List<NotaRepository.Group> groups) {
+                history.showList(groups);
+                toast("Menampilkan " + groups.size() + " file SQLite kelompok nota.");
+            }
         });
     }
 
     @Override
-    public void open(String fileName) {
-        inBackground(() -> repository.load(fileName), group -> {
-            if (!history.isShowing()) return;
-            if (group == null) {
-                toast("File " + fileName + " tidak bisa dibaca.");
-            } else {
-                history.showDetail(group);
+    public void open(final String fileName) {
+        inBackground(new Supplier<NotaRepository.Group>() {
+            @Override
+            public NotaRepository.Group get() {
+                return repository.load(fileName);
+            }
+        }, new Consumer<NotaRepository.Group>() {
+            @Override
+            public void accept(NotaRepository.Group group) {
+                if (!history.isShowing()) return;
+                if (group == null) {
+                    toast("File " + fileName + " tidak bisa dibaca.");
+                } else {
+                    history.showDetail(group);
+                }
             }
         });
     }
 
     @Override
     public void back() {
-        inBackground(repository::listGroups, groups -> {
-            if (history.isShowing()) history.showList(groups);
+        inBackground(new Supplier<List<NotaRepository.Group>>() {
+            @Override
+            public List<NotaRepository.Group> get() {
+                return repository.listGroups();
+            }
+        }, new Consumer<List<NotaRepository.Group>>() {
+            @Override
+            public void accept(List<NotaRepository.Group> groups) {
+                if (history.isShowing()) history.showList(groups);
+            }
         });
     }
 
     @Override
-    public void delete(String fileName) {
-        inBackground(() -> {
-            repository.delete(fileName);
-            return repository.listGroups();
-        }, groups -> {
-            if (history.isShowing()) history.showList(groups);
-            toast("File " + fileName + " dihapus.");
+    public void delete(final String fileName) {
+        inBackground(new Supplier<List<NotaRepository.Group>>() {
+            @Override
+            public List<NotaRepository.Group> get() {
+                repository.delete(fileName);
+                return repository.listGroups();
+            }
+        }, new Consumer<List<NotaRepository.Group>>() {
+            @Override
+            public void accept(List<NotaRepository.Group> groups) {
+                if (history.isShowing()) history.showList(groups);
+                toast("File " + fileName + " dihapus.");
+            }
         });
     }
 
@@ -367,12 +460,18 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     /** Jalankan akses database di luar thread UI. */
-    private <T> void inBackground(Supplier<T> work, Consumer<T> done) {
-        io.execute(() -> {
-            T result = work.get();
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) done.accept(result);
-            });
+    private <T> void inBackground(final Supplier<T> work, final Consumer<T> done) {
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                final T result = work.get();
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing() && !isDestroyed()) done.accept(result);
+                    }
+                });
+            }
         });
     }
 
@@ -381,7 +480,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                 .setTitle(title)
                 .setMessage(message)
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(yes, (d, w) -> action.run())
+                .setPositiveButton(yes, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        action.run();
+                    }
+                })
                 .show();
     }
 

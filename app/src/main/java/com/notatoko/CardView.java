@@ -7,6 +7,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.function.Consumer;
 
 /** Satu kartu tabel nota. Perubahan ketikan langsung ditulis ke NotaDraft. */
 final class CardView {
@@ -27,7 +28,12 @@ final class CardView {
         top.addView(label);
         EditText toko = ui.input(draft.tuanToko,
                 ui.ctx.getString(R.string.hint_tuan_toko), 13, Ui.TEXT);
-        Ui.onChange(toko, v -> draft.tuanToko = v);
+        Ui.onChange(toko, new Consumer<String>() {
+            @Override
+            public void accept(String v) {
+                draft.tuanToko = v;
+            }
+        });
         top.addView(toko, ui.weight(1, ui.dp(44), 0));
         card.addView(top);
 
@@ -35,7 +41,12 @@ final class CardView {
         LinearLayout middle = ui.row();
         FrameLayout clear = new FrameLayout(ui.ctx);
         clear.setBackground(ui.box(Ui.CORAL_RESET, Ui.BORDER, 8));
-        clear.setOnClickListener(v -> onClear.run());
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onClear.run();
+            }
+        });
         clear.setContentDescription(ui.ctx.getString(R.string.action_clear_card));
         TextView clearText = ui.text(ui.ctx.getString(R.string.action_clear_card), 13, Ui.TEXT, true);
         clearText.setGravity(Gravity.CENTER);
@@ -69,10 +80,13 @@ final class CardView {
             line.addView(nameCell, ui.weight(68, Ui.MATCH, 0));
 
             showButir(butir, draft, p);
-            Ui.onChange(qty, v -> {
-                draft.qty[p.ordinal()] = v;
-                showButir(butir, draft, p);
-                onChanged.run();
+            Ui.onChange(qty, new Consumer<String>() {
+                @Override
+                public void accept(String v) {
+                    draft.qty[p.ordinal()] = v;
+                    showButir(butir, draft, p);
+                    onChanged.run();
+                }
             });
             table.addView(line, ui.full(ui.dp(48), 0));
         }
@@ -87,9 +101,12 @@ final class CardView {
         total.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         total.setImeOptions(EditorInfo.IME_ACTION_DONE);
         total.setContentDescription(ui.ctx.getString(R.string.label_total_harga));
-        Ui.onChange(total, v -> {
-            draft.totalHarga = v;
-            onChanged.run();
+        Ui.onChange(total, new Consumer<String>() {
+            @Override
+            public void accept(String v) {
+                draft.totalHarga = v;
+                onChanged.run();
+            }
         });
         bottom.addView(total, ui.weight(55, ui.dp(48), 10));
         card.addView(bottom, ui.full(Ui.WRAP, 8));

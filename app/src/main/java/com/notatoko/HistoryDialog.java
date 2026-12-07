@@ -2,6 +2,7 @@ package com.notatoko;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.graphics.drawable.ColorDrawable;
 import android.view.KeyEvent;
 import android.view.View;
@@ -32,12 +33,15 @@ class HistoryDialog {
         this.actions = actions;
         dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setOnKeyListener((d, keyCode, event) -> {
-            if (keyCode == KeyEvent.KEYCODE_BACK && showingDetail) {
-                if (event.getAction() == KeyEvent.ACTION_UP) actions.back();
-                return true;
+        dialog.setOnKeyListener(new DialogInterface.OnKeyListener() {
+            @Override
+            public boolean onKey(DialogInterface d, int keyCode, KeyEvent event) {
+                if (keyCode == KeyEvent.KEYCODE_BACK && showingDetail) {
+                    if (event.getAction() == KeyEvent.ACTION_UP) actions.back();
+                    return true;
+                }
+                return false;
             }
-            return false;
         });
     }
 
@@ -67,7 +71,12 @@ class HistoryDialog {
             LinearLayout item = ui.row();
             item.setBackground(ui.box(Ui.CARD, Ui.BORDER, 10));
             item.setPadding(ui.dp(14), ui.dp(10), ui.dp(4), ui.dp(10));
-            item.setOnClickListener(v -> actions.open(g.fileName));
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    actions.open(g.fileName);
+                }
+            });
 
             LinearLayout info = ui.column();
             TextView name = ui.text(g.namaKelompok, 15, Ui.GOLD, true);
@@ -86,14 +95,24 @@ class HistoryDialog {
 
             TextView delete = ui.button("Hapus", Ui.CARD, Ui.CORAL);
             delete.setContentDescription(ui.ctx.getString(R.string.action_delete_history));
-            delete.setOnClickListener(v -> actions.delete(g.fileName));
+            delete.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    actions.delete(g.fileName);
+                }
+            });
             item.addView(delete, new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
             list.addView(item, ui.full(Ui.WRAP, 10));
         }
         addScroll(root, list);
 
         TextView close = ui.button(ui.ctx.getString(R.string.action_close), Ui.INDIGO, Ui.TEXT);
-        close.setOnClickListener(v -> dialog.dismiss());
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
         root.addView(close, ui.full(ui.dp(48), 12));
         show(root);
     }
@@ -105,7 +124,12 @@ class HistoryDialog {
         LinearLayout top = ui.row();
         TextView back = ui.button("←", Ui.CELL, Ui.TEXT);
         back.setContentDescription(ui.ctx.getString(R.string.action_back_list));
-        back.setOnClickListener(v -> actions.back());
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                actions.back();
+            }
+        });
         top.addView(back, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         LinearLayout titles = ui.column();
         TextView name = ui.text(group.namaKelompok, 17, Ui.GOLD, true);
@@ -147,10 +171,20 @@ class HistoryDialog {
 
         LinearLayout buttons = ui.row();
         TextView load = ui.button(ui.ctx.getString(R.string.action_load_group), Ui.SKY, Ui.TEXT);
-        load.setOnClickListener(v -> actions.load(group));
+        load.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                actions.load(group);
+            }
+        });
         buttons.addView(load, ui.weight(55, ui.dp(48), 0));
         TextView close = ui.button(ui.ctx.getString(R.string.action_close), Ui.INDIGO, Ui.TEXT);
-        close.setOnClickListener(v -> dialog.dismiss());
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
         buttons.addView(close, ui.weight(45, ui.dp(48), 8));
         root.addView(buttons, ui.full(Ui.WRAP, 12));
         show(root);

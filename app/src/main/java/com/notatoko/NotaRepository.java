@@ -4,6 +4,8 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import java.io.FilenameFilter;
+import java.util.Comparator;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -49,13 +51,23 @@ public class NotaRepository {
 
     public List<Group> listGroups() {
         List<Group> result = new ArrayList<>();
-        File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".db"));
+        File[] files = dir.listFiles(new FilenameFilter() {
+            @Override
+            public boolean accept(File d, String name) {
+                return name.toLowerCase(Locale.ROOT).endsWith(".db");
+            }
+        });
         if (files == null) return result;
         for (File f : files) {
             Group g = load(f.getName());
             if (g != null) result.add(g);
         }
-        Collections.sort(result, (a, b) -> b.waktuSimpan.compareTo(a.waktuSimpan));
+        Collections.sort(result, new Comparator<Group>() {
+            @Override
+            public int compare(Group a, Group b) {
+                return b.waktuSimpan.compareTo(a.waktuSimpan);
+            }
+        });
         return result;
     }
 
