@@ -20,7 +20,6 @@ import android.widget.TextView;
 
 import java.text.NumberFormat;
 import java.util.Locale;
-import java.util.function.Consumer;
 
 /** Warna, font, dan pembuat komponen tampilan. */
 final class Ui {
@@ -132,7 +131,7 @@ final class Ui {
         return e;
     }
 
-    static void onChange(EditText e, Consumer<String> listener) {
+    static void onChange(EditText e, final Callback<String> listener) {
         e.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }

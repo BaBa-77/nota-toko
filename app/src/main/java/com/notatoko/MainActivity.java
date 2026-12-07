@@ -29,8 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 public class MainActivity extends Activity implements HistoryDialog.Actions {
 
@@ -141,7 +139,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         header.update(cards);
     }
 
-    private void addCardView(NotaDraft draft) {
+    private void addCardView(final NotaDraft draft) {
         Runnable onChanged = new Runnable() {
             @Override
             public void run() {
@@ -163,7 +161,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         cards.add(draft);
         addCardView(draft);
         header.update(cards);
-        View last = cardList.getChildAt(cardList.getChildCount() - 1);
+        final View last = cardList.getChildAt(cardList.getChildCount() - 1);
         scroll.post(new Runnable() {
             @Override
             public void run() {
@@ -173,8 +171,8 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         toast("Tabel No. " + draft.nomorUrut + " ditambahkan.");
     }
 
-    private void confirmClear(NotaDraft draft) {
-        int no = draft.nomorUrut;
+    private void confirmClear(final NotaDraft draft) {
+        final int no = draft.nomorUrut;
         confirm(getString(R.string.confirm_clear_title, no),
                 getString(R.string.confirm_clear_message, no),
                 getString(R.string.action_clear_card), new Runnable() {
@@ -260,7 +258,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
             save(title);
             return;
         }
-        EditText name = ui.input("", getString(R.string.hint_group_name), 15, Ui.TEXT);
+        final EditText name = ui.input("", getString(R.string.hint_group_name), 15, Ui.TEXT);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.save_group_title)
                 .setMessage(getString(R.string.save_group_subtitle, count))
@@ -276,9 +274,9 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                 .show();
     }
 
-    private void save(String title) {
+    private void save(final String title) {
         if (saving) return;
-        List<NotaDraft> drafts = filledCards();
+        final List<NotaDraft> drafts = filledCards();
         saving = true;
         io.execute(new Runnable() {
             @Override
@@ -333,17 +331,17 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     @Override
-    protected void onActivityResult(int request, int result, Intent data) {
+    protected void onActivityResult(final int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != REQUEST_PDF && request != REQUEST_EXCEL) return;
-        PoReport report = pendingExport;
+        final PoReport report = pendingExport;
         pendingExport = null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (report == null) {
             toast("Export terputus. Silakan ulangi.");
             return;
         }
-        Uri uri = data.getData();
+        final Uri uri = data.getData();
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -372,12 +370,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     private void openHistory() {
-        inBackground(new Supplier<List<NotaRepository.Group>>() {
+        inBackground(new Task<List<NotaRepository.Group>>() {
             @Override
             public List<NotaRepository.Group> get() {
                 return repository.listGroups();
             }
-        }, new Consumer<List<NotaRepository.Group>>() {
+        }, new Callback<List<NotaRepository.Group>>() {
             @Override
             public void accept(List<NotaRepository.Group> groups) {
                 history.showList(groups);
@@ -388,12 +386,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
 
     @Override
     public void open(final String fileName) {
-        inBackground(new Supplier<NotaRepository.Group>() {
+        inBackground(new Task<NotaRepository.Group>() {
             @Override
             public NotaRepository.Group get() {
                 return repository.load(fileName);
             }
-        }, new Consumer<NotaRepository.Group>() {
+        }, new Callback<NotaRepository.Group>() {
             @Override
             public void accept(NotaRepository.Group group) {
                 if (!history.isShowing()) return;
@@ -408,12 +406,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
 
     @Override
     public void back() {
-        inBackground(new Supplier<List<NotaRepository.Group>>() {
+        inBackground(new Task<List<NotaRepository.Group>>() {
             @Override
             public List<NotaRepository.Group> get() {
                 return repository.listGroups();
             }
-        }, new Consumer<List<NotaRepository.Group>>() {
+        }, new Callback<List<NotaRepository.Group>>() {
             @Override
             public void accept(List<NotaRepository.Group> groups) {
                 if (history.isShowing()) history.showList(groups);
@@ -423,13 +421,13 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
 
     @Override
     public void delete(final String fileName) {
-        inBackground(new Supplier<List<NotaRepository.Group>>() {
+        inBackground(new Task<List<NotaRepository.Group>>() {
             @Override
             public List<NotaRepository.Group> get() {
                 repository.delete(fileName);
                 return repository.listGroups();
             }
-        }, new Consumer<List<NotaRepository.Group>>() {
+        }, new Callback<List<NotaRepository.Group>>() {
             @Override
             public void accept(List<NotaRepository.Group> groups) {
                 if (history.isShowing()) history.showList(groups);
@@ -460,7 +458,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     /** Jalankan akses database di luar thread UI. */
-    private <T> void inBackground(final Supplier<T> work, final Consumer<T> done) {
+    private <T> void inBackground(final Task<T> work, final Callback<T> done) {
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -475,7 +473,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         });
     }
 
-    private void confirm(String title, String message, String yes, Runnable action) {
+    private void confirm(String title, String message, String yes, final Runnable action) {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)

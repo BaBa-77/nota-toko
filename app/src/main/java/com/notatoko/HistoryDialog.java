@@ -28,7 +28,7 @@ class HistoryDialog {
     private final Dialog dialog;
     private boolean showingDetail;
 
-    HistoryDialog(Activity activity, Ui ui, Actions actions) {
+    HistoryDialog(Activity activity, Ui ui, final Actions actions) {
         this.ui = ui;
         this.actions = actions;
         dialog = new Dialog(activity);
@@ -67,7 +67,7 @@ class HistoryDialog {
             empty.setPadding(0, ui.dp(36), 0, ui.dp(36));
             list.addView(empty);
         }
-        for (NotaRepository.Group g : groups) {
+        for (final NotaRepository.Group g : groups) {
             LinearLayout item = ui.row();
             item.setBackground(ui.box(Ui.CARD, Ui.BORDER, 10));
             item.setPadding(ui.dp(14), ui.dp(10), ui.dp(4), ui.dp(10));
@@ -117,7 +117,7 @@ class HistoryDialog {
         show(root);
     }
 
-    void showDetail(NotaRepository.Group group) {
+    void showDetail(final NotaRepository.Group group) {
         showingDetail = true;
         LinearLayout root = root();
 

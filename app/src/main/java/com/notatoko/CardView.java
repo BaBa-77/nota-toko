@@ -7,14 +7,14 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.util.function.Consumer;
 
 /** Satu kartu tabel nota. Perubahan ketikan langsung ditulis ke NotaDraft. */
 final class CardView {
 
     private CardView() { }
 
-    static LinearLayout create(Ui ui, NotaDraft draft, Runnable onChanged, Runnable onClear) {
+    static LinearLayout create(Ui ui, final NotaDraft draft,
+                               final Runnable onChanged, final Runnable onClear) {
         LinearLayout card = ui.column();
         card.setBackground(ui.box(Ui.CARD, Ui.BORDER, 12));
         card.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
@@ -28,7 +28,7 @@ final class CardView {
         top.addView(label);
         EditText toko = ui.input(draft.tuanToko,
                 ui.ctx.getString(R.string.hint_tuan_toko), 13, Ui.TEXT);
-        Ui.onChange(toko, new Consumer<String>() {
+        Ui.onChange(toko, new Callback<String>() {
             @Override
             public void accept(String v) {
                 draft.tuanToko = v;
@@ -62,7 +62,7 @@ final class CardView {
                 ui.weight(68, Ui.MATCH, 0));
         table.addView(head, ui.full(ui.dp(34), 0));
 
-        for (EggProduct p : EggProduct.values()) {
+        for (final EggProduct p : EggProduct.values()) {
             LinearLayout line = ui.row();
             EditText qty = ui.numberInput(draft.qty[p.ordinal()], 15, Ui.TEXT);
             qty.setGravity(Gravity.CENTER);
@@ -75,12 +75,12 @@ final class CardView {
             nameCell.setBackground(ui.box(Ui.CARD, Ui.BORDER, 0));
             nameCell.setPadding(ui.dp(12), 0, ui.dp(10), 0);
             nameCell.addView(ui.text(p.displayName, 14, Ui.TEXT, false), ui.weight(1, Ui.WRAP, 0));
-            TextView butir = ui.mono("", 11, Ui.CYAN, false);
+            final TextView butir = ui.mono("", 11, Ui.CYAN, false);
             nameCell.addView(butir);
             line.addView(nameCell, ui.weight(68, Ui.MATCH, 0));
 
             showButir(butir, draft, p);
-            Ui.onChange(qty, new Consumer<String>() {
+            Ui.onChange(qty, new Callback<String>() {
                 @Override
                 public void accept(String v) {
                     draft.qty[p.ordinal()] = v;
@@ -101,7 +101,7 @@ final class CardView {
         total.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         total.setImeOptions(EditorInfo.IME_ACTION_DONE);
         total.setContentDescription(ui.ctx.getString(R.string.label_total_harga));
-        Ui.onChange(total, new Consumer<String>() {
+        Ui.onChange(total, new Callback<String>() {
             @Override
             public void accept(String v) {
                 draft.totalHarga = v;
