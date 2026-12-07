@@ -22,3 +22,9 @@ android.accept_sdk_license = True
 [buildozer]
 log_level = 2
 warn_on_root = 1
+
+[app]
+android.keystore = %(HOME)s/.android/debug.keystore
+android.keystore_passwd = android
+android.keyalias = androiddebugkey
+android.keyalias_passwd = android
