@@ -37,6 +37,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final int MENU_DELETE_LAST = 3;
     private static final int MENU_EXPORT_PDF = 4;
     private static final int MENU_EXPORT_EXCEL = 5;
+    private static final int MENU_RECAP = 6;
 
     // Kode permintaan untuk dialog "Simpan ke..." bawaan Android
     private static final int REQUEST_PDF = 101;
@@ -55,6 +56,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private ScrollView scroll;
     private LinearLayout cardList;
     private HistoryDialog history;
+    private CombinedRecapDialog recap;
     private boolean saving;
     private PoReport pendingExport;
 
@@ -72,6 +74,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     @Override
     protected void onDestroy() {
         history.dismiss();
+        if (recap != null) recap.dismiss();
         io.shutdown();
         super.onDestroy();
     }
@@ -173,9 +176,10 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         Menu menu = popup.getMenu();
         menu.add(0, MENU_SAVE, 0, R.string.action_save_sqlite);
         menu.add(0, MENU_HISTORY, 1, R.string.action_history_sqlite);
-        menu.add(0, MENU_EXPORT_PDF, 2, R.string.action_export_pdf);
-        menu.add(0, MENU_EXPORT_EXCEL, 3, R.string.action_export_excel);
-        menu.add(0, MENU_DELETE_LAST, 4, R.string.action_delete_last);
+        menu.add(0, MENU_RECAP, 2, R.string.action_recap);
+        menu.add(0, MENU_EXPORT_PDF, 3, R.string.action_export_pdf);
+        menu.add(0, MENU_EXPORT_EXCEL, 4, R.string.action_export_excel);
+        menu.add(0, MENU_DELETE_LAST, 5, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case MENU_SAVE:
@@ -183,6 +187,9 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     return true;
                 case MENU_HISTORY:
                     openHistory();
+                    return true;
+                case MENU_RECAP:
+                    openRecap();
                     return true;
                 case MENU_EXPORT_PDF:
                     chooseExportFile(REQUEST_PDF, MIME_PDF, ".pdf");
@@ -312,6 +319,18 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         inBackground(repository::listGroups, groups -> {
             history.showList(groups);
             toast("Menampilkan " + groups.size() + " file SQLite kelompok nota.");
+        });
+    }
+
+    private void openRecap() {
+        inBackground(repository::listGroups, groups -> {
+            if (groups.isEmpty()) {
+                toast(getString(R.string.history_empty));
+                return;
+            }
+            if (recap != null) recap.dismiss();
+            recap = new CombinedRecapDialog(this, ui, groups);
+            recap.show();
         });
     }
 
