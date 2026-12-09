@@ -8,6 +8,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.View;
 import android.view.WindowInsets;
@@ -32,7 +34,6 @@ import java.util.function.Consumer;
 
 public class MainActivity extends Activity implements HistoryDialog.Actions {
 
-    private static final int MENU_SAVE = 1;
     private static final int MENU_HISTORY = 2;
     private static final int MENU_DELETE_LAST = 3;
     private static final int MENU_EXPORT_PDF = 4;
@@ -47,11 +48,15 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final String MIME_EXCEL =
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    private final List<NotaDraft> cards = new ArrayList<>();
+    private final List<TabState> tabs = new ArrayList<>();
+    private int activeTab;
+    private int nextTabNumber = 1;
+    private List<NotaDraft> cards;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private Ui ui;
     private NotaRepository repository;
+    private TabBar tabBar;
     private HeaderView header;
     private ScrollView scroll;
     private LinearLayout cardList;
@@ -66,9 +71,11 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         ui = new Ui(this);
         repository = new NotaRepository(this);
         history = new HistoryDialog(this, ui, this);
-        cards.add(new NotaDraft(1));
+        tabs.add(new TabState(nextTabNumber++));
+        cards = tabs.get(0).cards;
         setContentView(buildScreen());
         renderCards();
+        refreshTabs();
     }
 
     @Override
@@ -97,7 +104,22 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         // Agar kolom input tidak otomatis fokus saat aplikasi dibuka.
         root.setFocusableInTouchMode(true);
 
+        tabBar = new TabBar(ui, new TabBar.Listener() {
+            @Override public void onSelect(int index) { switchTo(index); }
+            @Override public void onClose(int index) { confirmCloseTab(index); }
+            @Override public void onAdd() { addTab(); }
+        });
+        root.addView(tabBar.view);
+
         header = new HeaderView(ui);
+        header.titleInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                tabs.get(activeTab).title = s.toString();
+                refreshTabs();
+            }
+        });
         root.addView(header.view);
         root.addView(ui.divider(), ui.full(ui.dp(1), 0));
 
@@ -110,9 +132,13 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         LinearLayout bar = ui.row();
         bar.setBackgroundColor(Ui.CARD);
         bar.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        TextView save = ui.button(getString(R.string.action_save_short), Ui.EMERALD, Ui.TEXT);
+        save.setContentDescription(getString(R.string.action_save_sqlite));
+        save.setOnClickListener(v -> onSaveClicked());
+        bar.addView(save, ui.weight(1, ui.dp(48), 0));
         TextView add = ui.button(getString(R.string.action_add_card), Ui.SKY, Ui.TEXT);
         add.setOnClickListener(v -> addCard());
-        bar.addView(add, ui.weight(1, ui.dp(48), 0));
+        bar.addView(add, ui.weight(1.4f, ui.dp(48), 8));
         TextView menu = ui.button("☰", Ui.CELL, Ui.TEXT);
         menu.setContentDescription(getString(R.string.action_open_menu));
         menu.setOnClickListener(this::showMenu);
@@ -121,6 +147,54 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         bar.addView(menu, menuParams);
         root.addView(bar);
         return root;
+    }
+
+    private TabState currentTab() {
+        return tabs.get(activeTab);
+    }
+
+    private void refreshTabs() {
+        List<String> labels = new ArrayList<>();
+        for (TabState t : tabs) labels.add(t.label());
+        tabBar.render(labels, activeTab);
+    }
+
+    private void switchTo(int index) {
+        activeTab = index;
+        cards = tabs.get(index).cards;
+        header.titleInput.setText(tabs.get(index).title);
+        renderCards();
+        scroll.scrollTo(0, 0);
+        refreshTabs();
+    }
+
+    private void addTab() {
+        tabs.add(new TabState(nextTabNumber++));
+        switchTo(tabs.size() - 1);
+    }
+
+    private void confirmCloseTab(int index) {
+        if (tabs.size() <= 1) {
+            toast("Minimal harus ada 1 tab!");
+            return;
+        }
+        TabState tab = tabs.get(index);
+        confirm(getString(R.string.tab_close_title),
+                getString(R.string.tab_close_message, tab.label()),
+                getString(R.string.tab_action_close), () -> {
+                    int position = tabs.indexOf(tab);
+                    if (position < 0) return;
+                    tabs.remove(position);
+                    if (position < activeTab) {
+                        activeTab--;
+                        refreshTabs();
+                    } else if (position == activeTab) {
+                        switchTo(Math.min(position, tabs.size() - 1));
+                    } else {
+                        refreshTabs();
+                    }
+                    toast("Tab ditutup.");
+                });
     }
 
     private void renderCards() {
@@ -174,7 +248,6 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private void showMenu(View anchor) {
         PopupMenu popup = new PopupMenu(this, anchor, Gravity.END);
         Menu menu = popup.getMenu();
-        menu.add(0, MENU_SAVE, 0, R.string.action_save_sqlite);
         menu.add(0, MENU_HISTORY, 1, R.string.action_history_sqlite);
         menu.add(0, MENU_RECAP, 2, R.string.action_recap);
         menu.add(0, MENU_EXPORT_PDF, 3, R.string.action_export_pdf);
@@ -182,9 +255,6 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         menu.add(0, MENU_DELETE_LAST, 5, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
-                case MENU_SAVE:
-                    onSaveClicked();
-                    return true;
                 case MENU_HISTORY:
                     openHistory();
                     return true;
@@ -240,13 +310,19 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private void save(String title) {
         if (saving) return;
         List<NotaDraft> drafts = filledCards();
+        TabState tab = currentTab();
         saving = true;
         io.execute(() -> {
             try {
                 NotaRepository.Group saved = repository.save(title, drafts);
                 runOnUiThread(() -> {
                     saving = false;
-                    header.titleInput.setText(saved.namaKelompok);
+                    tab.title = saved.namaKelompok;
+                    if (tab == currentTab()) {
+                        header.titleInput.setText(saved.namaKelompok);
+                    } else {
+                        refreshTabs();
+                    }
                     toast("Tersimpan " + saved.tableCount + " tabel berisi data ke "
                             + saved.fileName + ".");
                 });
@@ -367,6 +443,8 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     @Override
     public void load(NotaRepository.Group group) {
         if (group.notas.isEmpty()) return;
+        // Kelompok dibuka di tab baru, kecuali tab aktif masih kosong.
+        if (!currentTab().isBlank()) addTab();
         cards.clear();
         for (NotaRepository.Nota nota : group.notas) {
             NotaDraft draft = new NotaDraft(cards.size() + 1);

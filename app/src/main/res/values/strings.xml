@@ -44,4 +44,8 @@
     <string name="recap_title">Rekap Gabungan</string>
     <string name="recap_select_all">Pilih Semua</string>
     <string name="recap_select_none">Kosongkan Pilihan</string>
+    <string name="action_save_short">Simpan</string>
+    <string name="tab_close_title">Tutup tab?</string>
+    <string name="tab_close_message">Tab \"%1$s\" akan ditutup. Data yang belum disimpan akan hilang.</string>
+    <string name="tab_action_close">Tutup Tab</string>
 </resources>
