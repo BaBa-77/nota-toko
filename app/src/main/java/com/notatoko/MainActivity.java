@@ -39,6 +39,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final int MENU_EXPORT_PDF = 4;
     private static final int MENU_EXPORT_EXCEL = 5;
     private static final int MENU_RECAP = 6;
+    private static final int MENU_SAVE_ALL = 7;
 
     // Kode permintaan untuk dialog "Simpan ke..." bawaan Android
     private static final int REQUEST_PDF = 101;
@@ -154,9 +155,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     private void refreshTabs() {
-        List<String> labels = new ArrayList<>();
-        for (TabState t : tabs) labels.add(t.label());
-        tabBar.render(labels, activeTab);
+        tabBar.render(tabs, activeTab);
     }
 
     private void switchTo(int index) {
@@ -248,6 +247,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private void showMenu(View anchor) {
         PopupMenu popup = new PopupMenu(this, anchor, Gravity.END);
         Menu menu = popup.getMenu();
+        menu.add(0, MENU_SAVE_ALL, 0, R.string.action_save_all_tabs);
         menu.add(0, MENU_HISTORY, 1, R.string.action_history_sqlite);
         menu.add(0, MENU_RECAP, 2, R.string.action_recap);
         menu.add(0, MENU_EXPORT_PDF, 3, R.string.action_export_pdf);
@@ -255,6 +255,9 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         menu.add(0, MENU_DELETE_LAST, 5, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
+                case MENU_SAVE_ALL:
+                    saveAllTabs();
+                    return true;
                 case MENU_HISTORY:
                     openHistory();
                     return true;
@@ -332,6 +335,63 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     toast("Gagal menyimpan SQLite: " + e.getMessage());
                 });
             }
+        });
+    }
+
+    /** Menyimpan setiap tab yang berisi data; semua tab itu wajib sudah bernama. */
+    private void saveAllTabs() {
+        if (saving) return;
+        List<String> titles = new ArrayList<>();
+        List<List<NotaDraft>> data = new ArrayList<>();
+        for (TabState t : tabs) {
+            List<NotaDraft> filled = new ArrayList<>();
+            for (NotaDraft d : t.cards) {
+                if (d.hasData()) filled.add(d.copy());
+            }
+            if (filled.isEmpty()) continue;
+            String name = t.title.trim();
+            if (name.isEmpty()) {
+                toast("Nama kelompok belum diisi pada tab \"" + t.label() + "\".");
+                return;
+            }
+            for (String other : titles) {
+                if (other.equalsIgnoreCase(name)) {
+                    toast("Nama kelompok \"" + name + "\" dipakai dua tab. Ganti salah satunya.");
+                    return;
+                }
+            }
+            titles.add(name);
+            data.add(filled);
+        }
+        if (titles.isEmpty()) {
+            toast("Tidak ada tab berisi data untuk disimpan.");
+            return;
+        }
+
+        saving = true;
+        io.execute(() -> {
+            int saved = 0;
+            String error = null;
+            for (int i = 0; i < titles.size(); i++) {
+                try {
+                    repository.save(titles.get(i), data.get(i));
+                    saved++;
+                } catch (RuntimeException e) {
+                    error = e.getMessage();
+                    break;
+                }
+            }
+            int count = saved;
+            String failure = error;
+            runOnUiThread(() -> {
+                saving = false;
+                if (failure == null) {
+                    toast("Tersimpan " + count + " tab.");
+                } else {
+                    toast("Tersimpan " + count + " dari " + titles.size()
+                            + " tab. Gagal: " + failure);
+                }
+            });
         });
     }
 

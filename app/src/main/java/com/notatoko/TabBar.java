@@ -20,6 +20,7 @@ class TabBar {
     }
 
     private static final int ICON = 0xFFD8D8D0;
+    private static final int UNNAMED = 0xFFFF5C5C;
     private static final int ACTIVE_BORDER = 0xFFD2D2BE;
     private static final int ACTIVE_FILL = 0xFF161616;
     private static final int SEPARATOR = 0xFF3C3C3C;
@@ -56,10 +57,10 @@ class TabBar {
         view.addView(add, p);
     }
 
-    void render(List<String> labels, int active) {
+    void render(List<TabState> tabs, int active) {
         strip.removeAllViews();
         View activeView = null;
-        for (int i = 0; i < labels.size(); i++) {
+        for (int i = 0; i < tabs.size(); i++) {
             if (i > 0 && i != active && i - 1 != active) {
                 View sep = new View(ui.ctx);
                 sep.setBackgroundColor(SEPARATOR);
@@ -67,7 +68,8 @@ class TabBar {
                 sp.gravity = Gravity.CENTER_VERTICAL;
                 strip.addView(sep, sp);
             }
-            View tab = tab(i, labels.get(i), i == active);
+            TabState state = tabs.get(i);
+            View tab = tab(i, state.label(), state.title.trim().isEmpty(), i == active);
             strip.addView(tab, new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)));
             if (i == active) activeView = tab;
         }
@@ -77,22 +79,16 @@ class TabBar {
         }
     }
 
-    private View tab(int index, String label, boolean active) {
+    private View tab(int index, String label, boolean unnamed, boolean active) {
         LinearLayout tab = ui.row();
-        tab.setPadding(ui.dp(12), 0, ui.dp(4), 0);
+        tab.setPadding(ui.dp(14), 0, ui.dp(4), 0);
         if (active) tab.setBackground(ui.box(ACTIVE_FILL, ACTIVE_BORDER, 12));
         tab.setClickable(true);
         tab.setOnClickListener(v -> listener.onSelect(index));
 
-        ImageView home = new ImageView(ui.ctx);
-        home.setImageResource(R.drawable.ic_home);
-        home.setColorFilter(ICON);
-        tab.addView(home, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
-
-        TextView title = ui.text(label, 14, 0xFFEDEDE6, true);
+        TextView title = ui.text(label, 14, unnamed ? UNNAMED : 0xFFEDEDE6, true);
         Ui.oneLine(title);
-        LinearLayout.LayoutParams tp = ui.weight(1, Ui.WRAP, 8);
-        tab.addView(title, tp);
+        tab.addView(title, ui.weight(1, Ui.WRAP, 0));
 
         ImageView close = new ImageView(ui.ctx);
         close.setImageResource(R.drawable.ic_close);
