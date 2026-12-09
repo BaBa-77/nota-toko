@@ -1,8 +1,5 @@
 package com.notatoko;
 
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -63,7 +60,7 @@ class HeaderView {
             butirCells[i] = ui.mono("-", 12, p.hasButir() ? Ui.CYAN : Ui.MUTED, p.hasButir());
             butirCells[i].setGravity(Gravity.CENTER);
             butirCells[i].setIncludeFontPadding(false);
-            butirCells[i].setMaxLines(2);
+            butirCells[i].setMaxLines(1);
             butirCells[i].setPadding(0, 0, 0, 0);
             butirCells[i].setBackground(ui.box(Ui.BUTIR_CELL, Ui.BORDER, 0));
             butir.addView(butirCells[i], ui.weight(1, Ui.MATCH, 0));
@@ -86,13 +83,10 @@ class HeaderView {
             int i = p.ordinal();
             qtyCells[i].setText(String.valueOf(totals[i]));
             if (p.hasButir()) {
-                String main = (totals[i] * p.butirPerQty) + " butir";
-                SpannableString text = new SpannableString(main + "\n(x" + p.butirPerQty + ")");
-                text.setSpan(new RelativeSizeSpan(0.85f), main.length() + 1, text.length(),
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                // Angka besar dikecilkan supaya "angka butir" tetap satu baris.
-                int len = main.length();
-                butirCells[i].setTextSize(len <= 9 ? 11 : len <= 10 ? 10 : len <= 12 ? 8.5f : 7.5f);
+                String text = (totals[i] * p.butirPerQty) + " butir";
+                // Angka besar dikecilkan supaya tetap satu baris.
+                int len = text.length();
+                butirCells[i].setTextSize(len <= 9 ? 12 : len <= 10 ? 11 : len <= 12 ? 9.5f : 8.5f);
                 butirCells[i].setText(text);
             }
         }

@@ -10,8 +10,8 @@ android {
         applicationId 'com.aistudio.notatoko.rkzpwx'
         minSdk 24
         targetSdk 36
-        versionCode 6
-        versionName '2.4'
+        versionCode 7
+        versionName '2.5'
     }
 
     // Kunci tetap di root repo, supaya APK baru bisa menimpa yang lama tanpa hapus data.
