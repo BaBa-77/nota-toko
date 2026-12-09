@@ -20,13 +20,17 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -40,10 +44,14 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final int MENU_EXPORT_EXCEL = 5;
     private static final int MENU_RECAP = 6;
     private static final int MENU_SAVE_ALL = 7;
+    private static final int MENU_EXPORT_DB = 8;
+    private static final int MENU_IMPORT_DB = 9;
 
     // Kode permintaan untuk dialog "Simpan ke..." bawaan Android
     private static final int REQUEST_PDF = 101;
     private static final int REQUEST_EXCEL = 102;
+    private static final int REQUEST_EXPORT_DB = 103;
+    private static final int REQUEST_IMPORT_DB = 104;
 
     private static final String MIME_PDF = "application/pdf";
     private static final String MIME_EXCEL =
@@ -252,6 +260,8 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         menu.add(0, MENU_RECAP, 2, R.string.action_recap);
         menu.add(0, MENU_EXPORT_PDF, 3, R.string.action_export_pdf);
         menu.add(0, MENU_EXPORT_EXCEL, 4, R.string.action_export_excel);
+        menu.add(0, MENU_EXPORT_DB, 5, R.string.action_export_db);
+        menu.add(0, MENU_IMPORT_DB, 5, R.string.action_import_db);
         menu.add(0, MENU_DELETE_LAST, 5, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
@@ -269,6 +279,12 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     return true;
                 case MENU_EXPORT_EXCEL:
                     chooseExportFile(REQUEST_EXCEL, MIME_EXCEL, ".xlsx");
+                    return true;
+                case MENU_EXPORT_DB:
+                    chooseDatabaseExport();
+                    return true;
+                case MENU_IMPORT_DB:
+                    chooseDatabaseImport();
                     return true;
                 case MENU_DELETE_LAST:
                     confirmRemoveLast();
@@ -423,6 +439,16 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == REQUEST_EXPORT_DB || request == REQUEST_IMPORT_DB) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                if (request == REQUEST_EXPORT_DB) {
+                    writeDatabaseZip(data.getData());
+                } else {
+                    startImport(data.getData());
+                }
+            }
+            return;
+        }
         if (request != REQUEST_PDF && request != REQUEST_EXCEL) return;
         PoReport report = pendingExport;
         pendingExport = null;
@@ -448,6 +474,130 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
             }
             String shown = message;
             runOnUiThread(() -> toast(shown));
+        });
+    }
+
+    private void chooseDatabaseExport() {
+        inBackground(repository::listGroups, groups -> {
+            if (groups.isEmpty()) {
+                toast(getString(R.string.history_empty));
+                return;
+            }
+            String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/zip");
+            intent.putExtra(Intent.EXTRA_TITLE, "Nota Toko Database " + date + ".zip");
+            try {
+                startActivityForResult(intent, REQUEST_EXPORT_DB);
+            } catch (ActivityNotFoundException e) {
+                toast("HP ini tidak punya pengelola file untuk menyimpan.");
+            }
+        });
+    }
+
+    private void chooseDatabaseImport() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT_DB);
+        } catch (ActivityNotFoundException e) {
+            toast("HP ini tidak punya pengelola file untuk memilih.");
+        }
+    }
+
+    private void writeDatabaseZip(Uri uri) {
+        io.execute(() -> {
+            String message;
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("file tidak bisa dibuka");
+                int count = repository.exportZip(out);
+                message = count + " database diexport ke ZIP.";
+            } catch (IOException | RuntimeException e) {
+                message = "Gagal export: " + e.getMessage();
+            }
+            String shown = message;
+            runOnUiThread(() -> toast(shown));
+        });
+    }
+
+    private void startImport(Uri uri) {
+        io.execute(() -> {
+            List<NotaRepository.ImportItem> items = null;
+            String failure = null;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("file tidak bisa dibuka");
+                items = repository.readZip(in, new File(getCacheDir(), "import_tmp"));
+            } catch (IOException | RuntimeException e) {
+                failure = e.getMessage();
+            }
+            List<NotaRepository.ImportItem> found = items;
+            String error = failure;
+            runOnUiThread(() -> {
+                if (error != null) {
+                    toast("Gagal import: " + error);
+                } else if (found.isEmpty()) {
+                    toast("Tidak ada database (.db) yang valid di dalam ZIP.");
+                } else {
+                    processImport(found, 0, new HashSet<String>());
+                }
+            });
+        });
+    }
+
+    /** Menentukan nama akhir tiap database satu per satu; yang bentrok ditanyakan dulu. */
+    private void processImport(List<NotaRepository.ImportItem> items, int index, Set<String> claimed) {
+        if (isFinishing() || isDestroyed()) return;
+        if (index >= items.size()) {
+            applyImport(items);
+            return;
+        }
+        NotaRepository.ImportItem item = items.get(index);
+        String file = NotaRepository.fileNameFor(item.title);
+        if (!repository.exists(file) && !claimed.contains(file)) {
+            item.finalTitle = item.title;
+            claimed.add(file);
+            processImport(items, index + 1, claimed);
+            return;
+        }
+        ImportConflictDialog.show(this, ui, item, repository, claimed, (action, title) -> {
+            if (title != null) {
+                item.finalTitle = title;
+                claimed.add(NotaRepository.fileNameFor(title));
+            }
+            processImport(items, index + 1, claimed);
+        });
+    }
+
+    private void applyImport(List<NotaRepository.ImportItem> items) {
+        io.execute(() -> {
+            int added = 0;
+            int replaced = 0;
+            int skipped = 0;
+            String failure = null;
+            for (NotaRepository.ImportItem item : items) {
+                if (item.finalTitle == null) {
+                    skipped++;
+                    continue;
+                }
+                try {
+                    boolean existed = repository.exists(NotaRepository.fileNameFor(item.finalTitle));
+                    repository.applyImport(item);
+                    if (existed) replaced++; else added++;
+                } catch (IOException | RuntimeException e) {
+                    failure = e.getMessage();
+                    break;
+                }
+            }
+            repository.clearTemp(new File(getCacheDir(), "import_tmp"));
+            String message = failure == null
+                    ? "Import selesai: " + added + " ditambahkan, " + replaced + " diganti, "
+                            + skipped + " dilewati."
+                    : "Import berhenti: " + failure;
+            runOnUiThread(() -> toast(message));
         });
     }
 

@@ -49,4 +49,6 @@
     <string name="tab_close_message">Tab \"%1$s\" akan ditutup. Data yang belum disimpan akan hilang.</string>
     <string name="tab_action_close">Tutup Tab</string>
     <string name="action_save_all_tabs">Simpan Semua Tab</string>
+    <string name="action_export_db">Export Database (ZIP)</string>
+    <string name="action_import_db">Import Database (ZIP)</string>
 </resources>

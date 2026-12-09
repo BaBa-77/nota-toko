@@ -6,6 +6,14 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,18 +48,183 @@ public class NotaRepository {
         public final List<Nota> notas = new ArrayList<>();
     }
 
+    /** Satu database dari file ZIP yang akan diimport. finalTitle null = dilewati. */
+    public static class ImportItem {
+        public final File temp;
+        public final String title;
+        public final int tableCount;
+        public String finalTitle;
+
+        ImportItem(File temp, String title, int tableCount) {
+            this.temp = temp;
+            this.title = title;
+            this.tableCount = tableCount;
+        }
+    }
+
+    private static final long MAX_ENTRY_BYTES = 50L * 1024 * 1024;
+    private static final int MAX_ENTRIES = 500;
+
     private final File dir;
 
+    /**
+     * Database disimpan di Android/data/(nama paket)/files/nota_sqlite pada penyimpanan
+     * internal. Jika penyimpanan itu tidak tersedia, dipakai folder privat aplikasi.
+     */
     public NotaRepository(Context context) {
-        dir = new File(context.getApplicationContext().getFilesDir(), "nota_sqlite");
+        Context app = context.getApplicationContext();
+        File legacy = new File(app.getFilesDir(), "nota_sqlite");
+        File external = app.getExternalFilesDir(null);
+        File chosen = legacy;
+        if (external != null) {
+            File candidate = new File(external, "nota_sqlite");
+            if (candidate.isDirectory() || candidate.mkdirs()) chosen = candidate;
+        }
+        dir = chosen;
         if (!dir.exists()) dir.mkdirs();
+        if (!dir.equals(legacy)) moveLegacyFiles(legacy);
+    }
+
+    /** Memindahkan database lama (versi sebelumnya) ke lokasi baru, tanpa menimpa. */
+    private void moveLegacyFiles(File legacy) {
+        File[] old = legacy.listFiles();
+        if (old == null) return;
+        for (File f : old) {
+            File target = new File(dir, f.getName());
+            if (!f.isFile() || target.exists()) continue;
+            try {
+                copyFile(f, target);
+                f.delete();
+            } catch (IOException e) {
+                target.delete();
+            }
+        }
+    }
+
+    private File[] dbFiles() {
+        File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".db"));
+        return files == null ? new File[0] : files;
+    }
+
+    public boolean exists(String fileName) {
+        return new File(dir, fileName).exists();
+    }
+
+    /** Menulis semua file .db ke ZIP. Mengembalikan jumlah database. */
+    public int exportZip(OutputStream out) throws IOException {
+        int count = 0;
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (File f : dbFiles()) {
+                zip.putNextEntry(new ZipEntry(f.getName()));
+                try (InputStream in = new FileInputStream(f)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) zip.write(buf, 0, n);
+                }
+                zip.closeEntry();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Mengekstrak database valid dari ZIP ke folder sementara. Hanya file .db yang diambil,
+     * dan nama foldernya diabaikan sehingga tidak bisa menulis ke luar folder tujuan.
+     */
+    public List<ImportItem> readZip(InputStream in, File tempDir) throws IOException {
+        clearTemp(tempDir);
+        tempDir.mkdirs();
+        List<ImportItem> items = new ArrayList<>();
+        int entries = 0;
+        try (ZipInputStream zip = new ZipInputStream(in)) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (++entries > MAX_ENTRIES) throw new IOException("terlalu banyak file di dalam ZIP");
+                String name = entry.getName();
+                name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+                if (entry.isDirectory() || name.startsWith(".")
+                        || !name.toLowerCase(Locale.ROOT).endsWith(".db")) {
+                    continue;
+                }
+                File temp = new File(tempDir, items.size() + "_" + System.nanoTime() + ".db");
+                long total = 0;
+                try (OutputStream out = new FileOutputStream(temp)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = zip.read(buf)) > 0) {
+                        total += n;
+                        if (total > MAX_ENTRY_BYTES) throw new IOException("file di dalam ZIP terlalu besar");
+                        out.write(buf, 0, n);
+                    }
+                }
+                Group g = loadFile(temp, name);
+                String title = readTitle(temp);
+                if (g == null || title == null) {
+                    temp.delete();
+                    continue;
+                }
+                items.add(new ImportItem(temp, title, g.tableCount));
+            }
+        }
+        return items;
+    }
+
+    private String readTitle(File file) {
+        try {
+            SQLiteDatabase db = SQLiteDatabase.openDatabase(
+                    file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+            try (Cursor c = db.rawQuery("SELECT nama_kelompok FROM nota_meta LIMIT 1", null)) {
+                if (!c.moveToFirst()) return null;
+                String t = c.getString(0);
+                return t == null || t.trim().isEmpty() ? null : t.trim();
+            } finally {
+                db.close();
+            }
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Menyalin database hasil import ke folder database. Nama sama akan ditimpa. */
+    public void applyImport(ImportItem item) throws IOException {
+        String title = item.finalTitle.trim();
+        File target = new File(dir, fileNameFor(title));
+        SQLiteDatabase.deleteDatabase(target);
+        copyFile(item.temp, target);
+        if (!title.equals(item.title)) {
+            SQLiteDatabase db = SQLiteDatabase.openDatabase(
+                    target.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE);
+            try {
+                ContentValues v = new ContentValues();
+                v.put("nama_kelompok", title);
+                db.update("nota_meta", v, null, null);
+            } finally {
+                db.close();
+            }
+        }
+    }
+
+    public void clearTemp(File tempDir) {
+        File[] files = tempDir.listFiles();
+        if (files != null) {
+            for (File f : files) f.delete();
+        }
+        tempDir.delete();
+    }
+
+    private static void copyFile(File from, File to) throws IOException {
+        try (InputStream in = new FileInputStream(from);
+             OutputStream out = new FileOutputStream(to)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
     }
 
     public List<Group> listGroups() {
         List<Group> result = new ArrayList<>();
-        File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".db"));
-        if (files == null) return result;
-        for (File f : files) {
+        for (File f : dbFiles()) {
             Group g = load(f.getName());
             if (g != null) result.add(g);
         }
@@ -125,7 +298,10 @@ public class NotaRepository {
 
     /** Mengembalikan null jika file tidak ada atau rusak. */
     public Group load(String fileName) {
-        File file = new File(dir, fileName);
+        return loadFile(new File(dir, fileName), fileName);
+    }
+
+    private Group loadFile(File file, String fileName) {
         if (!file.exists()) return null;
         try {
             SQLiteDatabase db = SQLiteDatabase.openDatabase(
@@ -184,7 +360,7 @@ public class NotaRepository {
         return SQLiteDatabase.deleteDatabase(new File(dir, fileName));
     }
 
-    private static String fileNameFor(String title) {
+    static String fileNameFor(String title) {
         String s = title.replaceAll("[^a-zA-Z0-9_\\- ]", "").trim().replaceAll("\\s+", "_");
         if (s.length() > 40) s = s.substring(0, 40);
         if (s.isEmpty()) s = "kelompok_nota";
