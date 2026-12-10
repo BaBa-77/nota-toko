@@ -16,7 +16,7 @@ final class CardView {
     static LinearLayout create(Ui ui, NotaDraft draft, Runnable onChanged, Runnable onClear) {
         LinearLayout card = ui.column();
         card.setBackground(ui.box(Ui.CARD, Ui.BORDER, 12));
-        card.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+        card.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
 
         // Nomor dan nama toko
         LinearLayout top = ui.row();
@@ -28,7 +28,7 @@ final class CardView {
         EditText toko = ui.input(draft.tuanToko,
                 ui.ctx.getString(R.string.hint_tuan_toko), 13, Ui.TEXT);
         Ui.onChange(toko, v -> draft.tuanToko = v);
-        top.addView(toko, ui.weight(1, ui.dp(44), 0));
+        top.addView(toko, ui.weight(1, ui.dp(36), 0));
         card.addView(top);
 
         // Tombol Kosongkan (vertikal) dan tabel barang
@@ -41,7 +41,7 @@ final class CardView {
         clearText.setGravity(Gravity.CENTER);
         clearText.setSingleLine(true);
         clearText.setRotation(-90);
-        clear.addView(clearText, new FrameLayout.LayoutParams(ui.dp(120), ui.dp(48), Gravity.CENTER));
+        clear.addView(clearText, new FrameLayout.LayoutParams(ui.dp(120), ui.dp(36), Gravity.CENTER));
         middle.addView(clear, new LinearLayout.LayoutParams(ui.dp(48), Ui.MATCH));
 
         LinearLayout table = ui.column();
@@ -49,7 +49,7 @@ final class CardView {
         head.addView(headerCell(ui, R.string.header_qty, Gravity.CENTER), ui.weight(32, Ui.MATCH, 0));
         head.addView(headerCell(ui, R.string.header_nama_barang, Gravity.CENTER_VERTICAL),
                 ui.weight(68, Ui.MATCH, 0));
-        table.addView(head, ui.full(ui.dp(34), 0));
+        table.addView(head, ui.full(ui.dp(28), 0));
 
         for (EggProduct p : EggProduct.values()) {
             LinearLayout line = ui.row();
@@ -74,10 +74,10 @@ final class CardView {
                 showButir(butir, draft, p);
                 onChanged.run();
             });
-            table.addView(line, ui.full(ui.dp(48), 0));
+            table.addView(line, ui.full(ui.dp(36), 0));
         }
         middle.addView(table, ui.weight(1, Ui.WRAP, 8));
-        card.addView(middle, ui.full(Ui.WRAP, 8));
+        card.addView(middle, ui.full(Ui.WRAP, 6));
 
         // Total harga
         LinearLayout bottom = ui.row();
@@ -91,8 +91,8 @@ final class CardView {
             draft.totalHarga = v;
             onChanged.run();
         });
-        bottom.addView(total, ui.weight(55, ui.dp(48), 10));
-        card.addView(bottom, ui.full(Ui.WRAP, 8));
+        bottom.addView(total, ui.weight(55, ui.dp(38), 10));
+        card.addView(bottom, ui.full(Ui.WRAP, 6));
         return card;
     }
 

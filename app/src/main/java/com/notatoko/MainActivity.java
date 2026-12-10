@@ -213,7 +213,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
 
     private void addCardView(NotaDraft draft) {
         View view = CardView.create(ui, draft, () -> header.update(cards), () -> confirmClear(draft));
-        cardList.addView(view, ui.full(Ui.WRAP, 12));
+        cardList.addView(view, ui.full(Ui.WRAP, 10));
     }
 
     private void addCard() {
