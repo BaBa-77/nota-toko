@@ -42,6 +42,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final int MENU_DELETE_LAST = 3;
     private static final int MENU_EXPORT_PDF = 4;
     private static final int MENU_EXPORT_EXCEL = 5;
+    private static final int MENU_IMPORT_EXPORT = 10;
     private static final int MENU_RECAP = 6;
     private static final int MENU_SAVE_ALL = 7;
     private static final int MENU_EXPORT_DB = 8;
@@ -258,10 +259,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         menu.add(0, MENU_SAVE_ALL, 0, R.string.action_save_all_tabs);
         menu.add(0, MENU_HISTORY, 1, R.string.action_history_sqlite);
         menu.add(0, MENU_RECAP, 2, R.string.action_recap);
-        menu.add(0, MENU_EXPORT_PDF, 3, R.string.action_export_pdf);
-        menu.add(0, MENU_EXPORT_EXCEL, 4, R.string.action_export_excel);
-        menu.add(0, MENU_EXPORT_DB, 5, R.string.action_export_db);
-        menu.add(0, MENU_IMPORT_DB, 5, R.string.action_import_db);
+        menu.add(0, MENU_IMPORT_EXPORT, 3, R.string.action_import_export);
         menu.add(0, MENU_DELETE_LAST, 5, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
@@ -274,6 +272,29 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                 case MENU_RECAP:
                     openRecap();
                     return true;
+                case MENU_IMPORT_EXPORT:
+                    showImportExportMenu(anchor);
+                    return true;
+                case MENU_DELETE_LAST:
+                    confirmRemoveLast();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        popup.show();
+    }
+
+    /** Sub-menu: empat pilihan export dan import dikelompokkan di sini. */
+    private void showImportExportMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor, Gravity.END);
+        Menu menu = popup.getMenu();
+        menu.add(0, MENU_EXPORT_PDF, 0, R.string.action_export_pdf);
+        menu.add(0, MENU_EXPORT_EXCEL, 1, R.string.action_export_excel);
+        menu.add(0, MENU_EXPORT_DB, 2, R.string.action_export_db);
+        menu.add(0, MENU_IMPORT_DB, 3, R.string.action_import_db);
+        popup.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
                 case MENU_EXPORT_PDF:
                     chooseExportFile(REQUEST_PDF, MIME_PDF, ".pdf");
                     return true;
@@ -285,9 +306,6 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     return true;
                 case MENU_IMPORT_DB:
                     chooseDatabaseImport();
-                    return true;
-                case MENU_DELETE_LAST:
-                    confirmRemoveLast();
                     return true;
                 default:
                     return false;

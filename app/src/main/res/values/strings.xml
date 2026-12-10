@@ -51,4 +51,5 @@
     <string name="action_save_all_tabs">Simpan Semua Tab</string>
     <string name="action_export_db">Export Database (ZIP)</string>
     <string name="action_import_db">Import Database (ZIP)</string>
+    <string name="action_import_export">Import/Export</string>
 </resources>
