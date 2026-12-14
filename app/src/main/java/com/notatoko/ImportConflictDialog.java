@@ -64,6 +64,7 @@ final class ImportConflictDialog {
                 .setNegativeButton("Lewati", (d, w) -> listener.onResult(SKIP, null))
                 .setPositiveButton("Lanjut", null)
                 .create();
+        dialog.setCanceledOnTouchOutside(false);
         dialog.show();
         // Dipasang setelah show() agar dialog tidak tertutup saat nama baru tidak valid.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {

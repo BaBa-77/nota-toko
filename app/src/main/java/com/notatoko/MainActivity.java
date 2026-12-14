@@ -334,14 +334,14 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
             return;
         }
         EditText name = ui.input("", getString(R.string.hint_group_name), 15, Ui.TEXT);
-        new AlertDialog.Builder(this)
+        showDialog(new AlertDialog.Builder(this)
                 .setTitle(R.string.save_group_title)
                 .setMessage(getString(R.string.save_group_subtitle, count))
                 .setView(name)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.action_confirm_save,
                         (d, w) -> save(name.getText().toString()))
-                .show();
+                );
     }
 
     private void save(String title) {
@@ -702,12 +702,19 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     private void confirm(String title, String message, String yes, Runnable action) {
-        new AlertDialog.Builder(this)
+        showDialog(new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(yes, (d, w) -> action.run())
-                .show();
+                );
+    }
+
+    /** Pop-up tidak menutup saat area di luarnya disentuh; hanya tombolnya yang menutup. */
+    private void showDialog(AlertDialog.Builder builder) {
+        AlertDialog dialog = builder.create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
     }
 
     private void toast(String message) {

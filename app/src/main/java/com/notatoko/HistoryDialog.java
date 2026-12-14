@@ -31,6 +31,7 @@ class HistoryDialog {
         this.ui = ui;
         this.actions = actions;
         dialog = new Dialog(activity);
+        dialog.setCanceledOnTouchOutside(false);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setOnKeyListener((d, keyCode, event) -> {
             if (keyCode == KeyEvent.KEYCODE_BACK && showingDetail) {

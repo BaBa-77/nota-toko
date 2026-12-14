@@ -31,6 +31,7 @@ class CombinedRecapDialog {
         this.ui = ui;
         this.groups = groups;
         dialog = new Dialog(activity);
+        dialog.setCanceledOnTouchOutside(false);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
     }
 
