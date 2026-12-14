@@ -74,14 +74,10 @@ class HistoryDialog {
             TextView file = ui.mono(g.fileName + " • "
                     + ui.ctx.getString(R.string.history_tables_count, g.tableCount),
                     11, Ui.CYAN_LABEL, false);
-            TextView sum = ui.text(g.totalQty + " qty • " + Ui.rupiah(g.totalHarga),
-                    11, Ui.MUTED, false);
             Ui.oneLine(name);
             Ui.oneLine(file);
             info.addView(name);
             info.addView(file);
-            info.addView(sum);
-            info.addView(ui.text(g.waktuSimpan, 11, Ui.MUTED, false));
             item.addView(info, ui.weight(1, Ui.WRAP, 0));
 
             TextView delete = ui.button("Hapus", Ui.CARD, Ui.CORAL);

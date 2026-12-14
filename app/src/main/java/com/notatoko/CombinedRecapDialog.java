@@ -56,7 +56,7 @@ class CombinedRecapDialog {
         LinearLayout list = ui.column();
         for (NotaRepository.Group g : groups) {
             CheckBox box = new CheckBox(ui.ctx);
-            box.setText(g.namaKelompok + "\n" + g.tableCount + " tabel • " + g.waktuSimpan);
+            box.setText(g.namaKelompok + "\n" + g.tableCount + " tabel");
             box.setTextColor(Ui.TEXT);
             box.setTextSize(13);
             box.setTypeface(ui.sans);
