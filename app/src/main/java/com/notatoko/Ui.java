@@ -9,6 +9,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.view.View.OnFocusChangeListener;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -82,8 +83,12 @@ final class Ui {
         }
     }
 
-    /** Memformat EditText dengan titik ribuan sambil diketik, kursor ikut di akhir. */
-    static void digitsWithThousands(final EditText e) {
+    /**
+     * Selama mengetik, kolom hanya berisi digit polos (tanpa titik ribuan) supaya kursor dan
+     * keyboard tidak kacau. Titik ribuan baru dipasang lewat {@link #formatOnBlur}, saat kolom
+     * selesai diedit.
+     */
+    static void digitsOnly(final EditText e, final int maxDigits) {
         e.addTextChangedListener(new TextWatcher() {
             private boolean editing;
 
@@ -92,23 +97,34 @@ final class Ui {
 
             @Override public void afterTextChanged(Editable s) {
                 if (editing) return;
-                String formatted = groupThousands(s.toString());
-                if (!formatted.contentEquals(s)) {
+                String digits = s.toString().replaceAll("[^0-9]", "");
+                if (digits.length() > maxDigits) digits = digits.substring(0, maxDigits);
+                if (!digits.contentEquals(s)) {
                     editing = true;
-                    e.setText(formatted);
-                    e.setSelection(formatted.length());
+                    e.setText(digits);
+                    e.setSelection(digits.length());
                     editing = false;
                 }
             }
         });
     }
 
+    /** Menampilkan titik ribuan saat kolom tidak difokus; kembali ke digit polos saat diedit. */
+    static void formatOnBlur(final EditText e) {
+        e.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                String digits = e.getText().toString().replaceAll("[^0-9]", "");
+                e.setText(hasFocus ? digits : groupThousands(digits));
+                if (hasFocus) e.setSelection(e.getText().length());
+            }
+        });
+    }
+
     /**
-     * Seperti {@link #digitsWithThousands}, tapi mengizinkan SATU pemisah desimal
-     * (','  atau '.' saat mengetik, selalu ditampilkan sebagai ',') dengan maksimal 2 digit
-     * di belakangnya. Bagian bulat tetap diberi titik ribuan.
+     * Seperti {@link #digitsOnly}, tapi mengizinkan SATU pemisah desimal (',' atau '.' saat
+     * mengetik) dengan maksimal 2 digit di belakangnya. Bagian bulat dibatasi 9 digit.
      */
-    static void priceWithThousands(final EditText e) {
+    static void priceDigitsOnly(final EditText e) {
         e.addTextChangedListener(new TextWatcher() {
             private boolean editing;
 
@@ -127,14 +143,45 @@ final class Ui {
                     }
                 }
                 String intPart = (sep < 0 ? raw : raw.substring(0, sep)).replaceAll("[^0-9]", "");
+                if (intPart.length() > 9) intPart = intPart.substring(0, 9);
                 String decPart = sep < 0 ? "" : raw.substring(sep + 1).replaceAll("[^0-9]", "");
                 if (decPart.length() > 2) decPart = decPart.substring(0, 2);
-                String formatted = groupThousands(intPart) + (sep < 0 ? "" : "," + decPart);
-                if (!formatted.contentEquals(s)) {
+                String cleaned = intPart + (sep < 0 ? "" : "," + decPart);
+                if (!cleaned.contentEquals(s)) {
                     editing = true;
-                    e.setText(formatted);
-                    e.setSelection(formatted.length());
+                    e.setText(cleaned);
+                    e.setSelection(cleaned.length());
                     editing = false;
+                }
+            }
+        });
+    }
+
+    /** Membuang titik ribuan, menyisakan digit dan satu koma desimal apa adanya. */
+    private static String ungroupPrice(String text) {
+        StringBuilder sb = new StringBuilder();
+        boolean commaSeen = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == ',' && !commaSeen) {
+                sb.append(',');
+                commaSeen = true;
+            } else if (Character.isDigit(c)) {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Harga: titik ribuan + koma desimal saat tidak difokus, digit polos + koma saat diedit. */
+    static void priceFormatOnBlur(final EditText e) {
+        e.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus) {
+                    e.setText(ungroupPrice(e.getText().toString()));
+                    e.setSelection(e.getText().length());
+                } else {
+                    e.setText(formatPrice(parsePrice(e.getText().toString())));
                 }
             }
         });
@@ -218,26 +265,31 @@ final class Ui {
     }
 
     EditText numberInput(String value, float sp, int color) {
-        return digitInput(value, sp, color, 9);
+        return digitInput(value, sp, color);
     }
 
-    /** Untuk harga: filter karakter lebih longgar karena ada titik ribuan. */
+    /** Untuk harga: sama seperti numberInput, filter karakter sedikit lebih longgar. */
     EditText priceInput(String value, float sp, int color) {
-        return digitInput(value, sp, color, 14);
+        return digitInput(value, sp, color);
     }
 
     /** Untuk harga satuan per barang: boleh diisi angka pecahan (koma). */
     EditText priceDecimalInput(String value, float sp, int color) {
-        EditText e = digitInput(value, sp, color, 16);
+        EditText e = digitInput(value, sp, color);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         return e;
     }
 
-    private EditText digitInput(String value, float sp, int color, int maxChars) {
+    /**
+     * Filter karakter dibuat longgar (bukan batas digit yang sebenarnya): batas digit asli
+     * ditegakkan oleh digitsOnly()/priceDigitsOnly(), ini hanya jaga-jaga dari teks tempel yang
+     * sangat panjang.
+     */
+    private EditText digitInput(String value, float sp, int color) {
         EditText e = input(value, "0", sp, color);
         e.setTypeface(mono, Typeface.BOLD);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
-        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxChars)});
+        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(18)});
         return e;
     }
 

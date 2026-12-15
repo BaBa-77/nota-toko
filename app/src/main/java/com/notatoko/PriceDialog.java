@@ -34,7 +34,8 @@ final class PriceDialog {
 
             double current = prices.get(p);
             EditText input = ui.priceDecimalInput(Ui.formatPrice(current), 15, Ui.GOLD);
-            Ui.priceWithThousands(input);
+            Ui.priceDigitsOnly(input);
+            Ui.priceFormatOnBlur(input);
             row.addView(input, ui.weight(1, ui.dp(44), 8));
 
             inputs.add(input);
