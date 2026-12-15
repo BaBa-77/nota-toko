@@ -13,7 +13,10 @@ final class CardView {
 
     private CardView() { }
 
-    static LinearLayout create(Ui ui, NotaDraft draft, Runnable onChanged, Runnable onClear) {
+    static LinearLayout create(Ui ui, NotaDraft draft, PriceSettings prices,
+                               Runnable onChanged, Runnable onClear) {
+        // Diisi setelah kolom Total Harga dibuat, dipakai saat qty berubah.
+        final EditText[] totalBox = new EditText[1];
         LinearLayout card = ui.column();
         card.setBackground(ui.box(Ui.CARD, Ui.BORDER, 12));
         card.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
@@ -72,7 +75,11 @@ final class CardView {
             Ui.onChange(qty, v -> {
                 draft.qty[p.ordinal()] = v;
                 showButir(butir, draft, p);
-                onChanged.run();
+                if (totalBox[0] != null) {
+                    autoFillTotal(draft, prices, totalBox[0]);
+                } else {
+                    onChanged.run();
+                }
             });
             table.addView(line, ui.full(ui.dp(36), 0));
         }
@@ -83,10 +90,15 @@ final class CardView {
         LinearLayout bottom = ui.row();
         bottom.addView(ui.text(ui.ctx.getString(R.string.label_total_harga) + " :", 13, Ui.TEXT, true),
                 ui.weight(45, Ui.WRAP, 0));
-        EditText total = ui.numberInput(draft.totalHarga, 16, Ui.GOLD);
+        EditText total = ui.priceInput(draft.totalHarga, 16, Ui.GOLD);
+        // Data lama tersimpan tanpa titik ribuan; tampilkan dengan format yang sama.
+        String initialDigits = total.getText().toString().replaceAll("[^0-9]", "");
+        if (!initialDigits.isEmpty()) total.setText(Ui.groupThousands(initialDigits));
+        totalBox[0] = total;
         total.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         total.setImeOptions(EditorInfo.IME_ACTION_DONE);
         total.setContentDescription(ui.ctx.getString(R.string.label_total_harga));
+        Ui.digitsWithThousands(total);
         Ui.onChange(total, v -> {
             draft.totalHarga = v;
             onChanged.run();
@@ -102,6 +114,15 @@ final class CardView {
         t.setPadding(ui.dp(12), 0, ui.dp(12), 0);
         t.setBackground(ui.box(Ui.HEADER, Ui.HEADER_BORDER, 0));
         return t;
+    }
+
+    /** Total Harga = jumlah (qty x harga satuan) semua barang; tetap bisa diedit manual. */
+    private static void autoFillTotal(NotaDraft draft, PriceSettings prices, EditText total) {
+        long sum = 0;
+        for (EggProduct product : EggProduct.values()) {
+            sum += (long) draft.qtyInt(product) * prices.get(product);
+        }
+        total.setText(sum > 0 ? Ui.groupThousands(String.valueOf(sum)) : "");
     }
 
     private static void showButir(TextView view, NotaDraft draft, EggProduct p) {

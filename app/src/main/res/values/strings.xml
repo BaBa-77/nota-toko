@@ -52,4 +52,7 @@
     <string name="action_export_db">Export Database (ZIP)</string>
     <string name="action_import_db">Import Database (ZIP)</string>
     <string name="action_import_export">Import/Export</string>
+    <string name="action_set_prices">Atur Harga Barang</string>
+    <string name="price_dialog_title">Atur Harga Barang</string>
+    <string name="price_dialog_saved">Harga disimpan.</string>
 </resources>

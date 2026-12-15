@@ -15,8 +15,10 @@ public class NotaDraft {
     }
 
     public static int parse(String text) {
+        String digits = text.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return 0;
         try {
-            return Integer.parseInt(text.trim());
+            return Integer.parseInt(digits);
         } catch (NumberFormatException e) {
             return 0;
         }

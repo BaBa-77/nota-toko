@@ -47,6 +47,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private static final int MENU_SAVE_ALL = 7;
     private static final int MENU_EXPORT_DB = 8;
     private static final int MENU_IMPORT_DB = 9;
+    private static final int MENU_SET_PRICES = 11;
 
     // Kode permintaan untuk dialog "Simpan ke..." bawaan Android
     private static final int REQUEST_PDF = 101;
@@ -74,12 +75,14 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     private CombinedRecapDialog recap;
     private boolean saving;
     private PoReport pendingExport;
+    private PriceSettings priceSettings;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         ui = new Ui(this);
         repository = new NotaRepository(this);
+        priceSettings = new PriceSettings(this);
         history = new HistoryDialog(this, ui, this);
         tabs.add(new TabState(nextTabNumber++));
         cards = tabs.get(0).cards;
@@ -212,7 +215,8 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
     }
 
     private void addCardView(NotaDraft draft) {
-        View view = CardView.create(ui, draft, () -> header.update(cards), () -> confirmClear(draft));
+        View view = CardView.create(ui, draft, priceSettings,
+                () -> header.update(cards), () -> confirmClear(draft));
         cardList.addView(view, ui.full(Ui.WRAP, 10));
     }
 
@@ -260,6 +264,7 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
         menu.add(0, MENU_HISTORY, 1, R.string.action_history_sqlite);
         menu.add(0, MENU_RECAP, 2, R.string.action_recap);
         menu.add(0, MENU_IMPORT_EXPORT, 3, R.string.action_import_export);
+        menu.add(0, MENU_SET_PRICES, 4, R.string.action_set_prices);
         menu.add(0, MENU_DELETE_LAST, 5, R.string.action_delete_last);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
@@ -274,6 +279,9 @@ public class MainActivity extends Activity implements HistoryDialog.Actions {
                     return true;
                 case MENU_IMPORT_EXPORT:
                     showImportExportMenu(anchor);
+                    return true;
+                case MENU_SET_PRICES:
+                    PriceDialog.show(this, ui, priceSettings);
                     return true;
                 case MENU_DELETE_LAST:
                     confirmRemoveLast();

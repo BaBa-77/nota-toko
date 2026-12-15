@@ -70,6 +70,39 @@ final class Ui {
         return "Rp " + NumberFormat.getIntegerInstance(new Locale("in", "ID")).format(value);
     }
 
+    /** "1000000" -> "1.000.000". Input selain digit diabaikan. */
+    static String groupThousands(String digits) {
+        String clean = digits.replaceAll("[^0-9]", "");
+        if (clean.isEmpty()) return "";
+        try {
+            long value = Long.parseLong(clean);
+            return NumberFormat.getIntegerInstance(new Locale("in", "ID")).format(value);
+        } catch (NumberFormatException e) {
+            return clean;
+        }
+    }
+
+    /** Memformat EditText dengan titik ribuan sambil diketik, kursor ikut di akhir. */
+    static void digitsWithThousands(final EditText e) {
+        e.addTextChangedListener(new TextWatcher() {
+            private boolean editing;
+
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+
+            @Override public void afterTextChanged(Editable s) {
+                if (editing) return;
+                String formatted = groupThousands(s.toString());
+                if (!formatted.contentEquals(s)) {
+                    editing = true;
+                    e.setText(formatted);
+                    e.setSelection(formatted.length());
+                    editing = false;
+                }
+            }
+        });
+    }
+
     GradientDrawable box(int fill, int stroke, float radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
@@ -125,10 +158,19 @@ final class Ui {
     }
 
     EditText numberInput(String value, float sp, int color) {
+        return digitInput(value, sp, color, 9);
+    }
+
+    /** Untuk harga: filter karakter lebih longgar karena ada titik ribuan. */
+    EditText priceInput(String value, float sp, int color) {
+        return digitInput(value, sp, color, 14);
+    }
+
+    private EditText digitInput(String value, float sp, int color, int maxChars) {
         EditText e = input(value, "0", sp, color);
         e.setTypeface(mono, Typeface.BOLD);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
-        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(9)});
+        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxChars)});
         return e;
     }
 
