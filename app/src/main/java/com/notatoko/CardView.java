@@ -122,11 +122,12 @@ final class CardView {
 
     /** Total Harga = jumlah (qty x harga satuan) semua barang; tetap bisa diedit manual. */
     private static void autoFillTotal(NotaDraft draft, PriceSettings prices, EditText total) {
-        long sum = 0;
+        double sum = 0;
         for (EggProduct product : EggProduct.values()) {
-            sum += (long) draft.qtyInt(product) * prices.get(product);
+            sum += draft.qtyInt(product) * prices.get(product);
         }
-        total.setText(sum > 0 ? Ui.groupThousands(String.valueOf(sum)) : "");
+        long rounded = Math.round(sum);
+        total.setText(rounded > 0 ? Ui.groupThousands(String.valueOf(rounded)) : "");
     }
 
     private static void showButir(TextView view, NotaDraft draft, EggProduct p) {

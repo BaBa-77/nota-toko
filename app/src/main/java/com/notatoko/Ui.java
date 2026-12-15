@@ -103,6 +103,66 @@ final class Ui {
         });
     }
 
+    /**
+     * Seperti {@link #digitsWithThousands}, tapi mengizinkan SATU pemisah desimal
+     * (','  atau '.' saat mengetik, selalu ditampilkan sebagai ',') dengan maksimal 2 digit
+     * di belakangnya. Bagian bulat tetap diberi titik ribuan.
+     */
+    static void priceWithThousands(final EditText e) {
+        e.addTextChangedListener(new TextWatcher() {
+            private boolean editing;
+
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+
+            @Override public void afterTextChanged(Editable s) {
+                if (editing) return;
+                String raw = s.toString();
+                int sep = -1;
+                for (int i = 0; i < raw.length(); i++) {
+                    char ch = raw.charAt(i);
+                    if (ch == ',' || ch == '.') {
+                        sep = i;
+                        break;
+                    }
+                }
+                String intPart = (sep < 0 ? raw : raw.substring(0, sep)).replaceAll("[^0-9]", "");
+                String decPart = sep < 0 ? "" : raw.substring(sep + 1).replaceAll("[^0-9]", "");
+                if (decPart.length() > 2) decPart = decPart.substring(0, 2);
+                String formatted = groupThousands(intPart) + (sep < 0 ? "" : "," + decPart);
+                if (!formatted.contentEquals(s)) {
+                    editing = true;
+                    e.setText(formatted);
+                    e.setSelection(formatted.length());
+                    editing = false;
+                }
+            }
+        });
+    }
+
+    /** Harga pecahan -> teks "1.500,50". Nol atau kosong -> "". */
+    static String formatPrice(double value) {
+        if (value <= 0) return "";
+        long whole = (long) value;
+        long cents = Math.round((value - whole) * 100);
+        if (cents >= 100) {
+            whole += 1;
+            cents -= 100;
+        }
+        String intPart = groupThousands(String.valueOf(whole));
+        return cents == 0 ? intPart : intPart + "," + (cents < 10 ? "0" + cents : String.valueOf(cents));
+    }
+
+    /** Kebalikan {@link #formatPrice}: "1.500,50" -> 1500.5. Koma memisah desimal, titik diabaikan. */
+    static double parsePrice(String text) {
+        int idx = text.indexOf(',');
+        String intPart = (idx < 0 ? text : text.substring(0, idx)).replaceAll("[^0-9]", "");
+        String decPart = idx < 0 ? "" : text.substring(idx + 1).replaceAll("[^0-9]", "");
+        double value = intPart.isEmpty() ? 0 : Double.parseDouble(intPart);
+        if (!decPart.isEmpty()) value += Double.parseDouble(decPart) / Math.pow(10, decPart.length());
+        return value;
+    }
+
     GradientDrawable box(int fill, int stroke, float radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
@@ -164,6 +224,13 @@ final class Ui {
     /** Untuk harga: filter karakter lebih longgar karena ada titik ribuan. */
     EditText priceInput(String value, float sp, int color) {
         return digitInput(value, sp, color, 14);
+    }
+
+    /** Untuk harga satuan per barang: boleh diisi angka pecahan (koma). */
+    EditText priceDecimalInput(String value, float sp, int color) {
+        EditText e = digitInput(value, sp, color, 16);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        return e;
     }
 
     private EditText digitInput(String value, float sp, int color, int maxChars) {

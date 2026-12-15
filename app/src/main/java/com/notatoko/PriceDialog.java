@@ -32,10 +32,9 @@ final class PriceDialog {
             TextView label = ui.text(p.displayName, 14, Ui.TEXT, false);
             row.addView(label, ui.weight(1, Ui.WRAP, 0));
 
-            long current = prices.get(p);
-            EditText input = ui.priceInput(
-                    current > 0 ? Ui.groupThousands(String.valueOf(current)) : "", 15, Ui.GOLD);
-            Ui.digitsWithThousands(input);
+            double current = prices.get(p);
+            EditText input = ui.priceDecimalInput(Ui.formatPrice(current), 15, Ui.GOLD);
+            Ui.priceWithThousands(input);
             row.addView(input, ui.weight(1, ui.dp(44), 8));
 
             inputs.add(input);
@@ -52,9 +51,8 @@ final class PriceDialog {
                 .setPositiveButton(R.string.action_confirm_save, (d, w) -> {
                     EggProduct[] products = EggProduct.values();
                     for (int i = 0; i < products.length; i++) {
-                        String digits = inputs.get(i).getText().toString()
-                                .replaceAll("[^0-9]", "");
-                        prices.set(products[i], digits.isEmpty() ? 0 : Long.parseLong(digits));
+                        double value = Ui.parsePrice(inputs.get(i).getText().toString());
+                        prices.set(products[i], value);
                     }
                     Toast.makeText(activity, R.string.price_dialog_saved, Toast.LENGTH_SHORT).show();
                 })
