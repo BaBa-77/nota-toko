@@ -57,6 +57,10 @@ final class CardView {
         for (EggProduct p : EggProduct.values()) {
             LinearLayout line = ui.row();
             EditText qty = ui.numberInput(draft.qty[p.ordinal()], 15, Ui.TEXT);
+            // Data lama tersimpan tanpa titik ribuan; tampilkan dengan format yang sama.
+            String initialQty = qty.getText().toString().replaceAll("[^0-9]", "");
+            if (!initialQty.isEmpty()) qty.setText(Ui.groupThousands(initialQty));
+            Ui.digitsWithThousands(qty);
             qty.setGravity(Gravity.CENTER);
             qty.setBackground(ui.box(Ui.CELL, Ui.BORDER, 0));
             qty.setPadding(ui.dp(4), 0, ui.dp(4), 0);
