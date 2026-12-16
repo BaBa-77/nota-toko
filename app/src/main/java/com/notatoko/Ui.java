@@ -83,12 +83,33 @@ final class Ui {
         }
     }
 
-    /**
-     * Selama mengetik, kolom hanya berisi digit polos (tanpa titik ribuan) supaya kursor dan
-     * keyboard tidak kacau. Titik ribuan baru dipasang lewat {@link #formatOnBlur}, saat kolom
-     * selesai diedit.
-     */
-    static void digitsOnly(final EditText e, final int maxDigits) {
+    /** Jumlah digit (dan koma, jika ada) dalam {@code s} sebelum posisi {@code index}. Titik ribuan diabaikan. */
+    private static int unitsBeforeIndex(String s, int index) {
+        index = Math.max(0, Math.min(index, s.length()));
+        int count = 0;
+        for (int i = 0; i < index; i++) {
+            char c = s.charAt(i);
+            if (Character.isDigit(c) || c == ',') count++;
+        }
+        return count;
+    }
+
+    /** Kebalikan {@link #unitsBeforeIndex}: posisi setelah {@code units} digit/koma pertama. */
+    private static int indexAfterUnits(String s, int units) {
+        if (units <= 0) return 0;
+        int count = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isDigit(c) || c == ',') {
+                count++;
+                if (count == units) return i + 1;
+            }
+        }
+        return s.length();
+    }
+
+    /** Memasang titik ribuan langsung saat mengetik (contoh: "1000000" -> "1.000.000"). */
+    static void digitsWithThousands(final EditText e, final int maxDigits) {
         e.addTextChangedListener(new TextWatcher() {
             private boolean editing;
 
@@ -99,89 +120,73 @@ final class Ui {
                 if (editing) return;
                 String digits = s.toString().replaceAll("[^0-9]", "");
                 if (digits.length() > maxDigits) digits = digits.substring(0, maxDigits);
-                if (!digits.contentEquals(s)) {
+                String formatted = groupThousands(digits);
+                if (!formatted.contentEquals(s)) {
                     editing = true;
-                    e.setText(digits);
-                    e.setSelection(digits.length());
+                    int unitsBefore = unitsBeforeIndex(s.toString(), e.getSelectionStart());
+                    e.setText(formatted);
+                    e.setSelection(indexAfterUnits(formatted, unitsBefore));
                     editing = false;
                 }
-            }
-        });
-    }
-
-    /** Menampilkan titik ribuan saat kolom tidak difokus; kembali ke digit polos saat diedit. */
-    static void formatOnBlur(final EditText e) {
-        e.setOnFocusChangeListener(new OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean hasFocus) {
-                String digits = e.getText().toString().replaceAll("[^0-9]", "");
-                e.setText(hasFocus ? digits : groupThousands(digits));
-                if (hasFocus) e.setSelection(e.getText().length());
             }
         });
     }
 
     /**
-     * Seperti {@link #digitsOnly}, tapi mengizinkan SATU pemisah desimal (',' atau '.' saat
-     * mengetik) dengan maksimal 2 digit di belakangnya. Bagian bulat dibatasi 9 digit.
+     * Seperti {@link #digitsWithThousands}, tapi mengizinkan SATU pemisah desimal (',' atau '.'
+     * saat mengetik, selalu ditampilkan sebagai ',') dengan maksimal 2 digit di belakangnya.
+     * Bagian bulat diberi titik ribuan langsung saat mengetik dan dibatasi 9 digit. Seluruh isi
+     * kolom dipilih saat difokus, supaya nilai lama (misalnya harga tersimpan sebelumnya) langsung
+     * tertimpa begitu pengguna mulai mengetik, bukan malah disisipi di tengah teks lama.
      */
-    static void priceDigitsOnly(final EditText e) {
+    static void priceWithThousands(final EditText e) {
+        e.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus) e.selectAll();
+            }
+        });
         e.addTextChangedListener(new TextWatcher() {
             private boolean editing;
+            private boolean hasDecimal;
 
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                if (editing) return;
+                String removed = s.subSequence(start, start + count).toString();
+                if (removed.indexOf(',') >= 0) hasDecimal = false;
+            }
+
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (editing) return;
+                String inserted = s.subSequence(start, start + count).toString();
+                if (inserted.indexOf(',') >= 0 || inserted.indexOf('.') >= 0) hasDecimal = true;
+            }
 
             @Override public void afterTextChanged(Editable s) {
                 if (editing) return;
                 String raw = s.toString();
-                int sep = -1;
-                for (int i = 0; i < raw.length(); i++) {
-                    char ch = raw.charAt(i);
-                    if (ch == ',' || ch == '.') {
-                        sep = i;
-                        break;
-                    }
-                }
+                int sep = raw.indexOf(',');
+                if (sep < 0 && hasDecimal) sep = raw.lastIndexOf('.');
                 String intPart = (sep < 0 ? raw : raw.substring(0, sep)).replaceAll("[^0-9]", "");
                 if (intPart.length() > 9) intPart = intPart.substring(0, 9);
                 String decPart = sep < 0 ? "" : raw.substring(sep + 1).replaceAll("[^0-9]", "");
                 if (decPart.length() > 2) decPart = decPart.substring(0, 2);
-                String cleaned = intPart + (sep < 0 ? "" : "," + decPart);
-                if (!cleaned.contentEquals(s)) {
+                hasDecimal = sep >= 0;
+                String formatted = groupThousands(intPart) + (hasDecimal ? "," + decPart : "");
+                if (!formatted.contentEquals(s)) {
                     editing = true;
-                    e.setText(cleaned);
-                    e.setSelection(cleaned.length());
+                    // Hitung posisi kursor berdasar digit (dan pemisah desimal, di posisi `sep`) di
+                    // teks lama, bukan unitsBeforeIndex biasa: saat pemisah baru saja diketik sebagai
+                    // '.', karakter itu belum berupa ',' sehingga tidak ikut terhitung jika memakai
+                    // hitungan umum, dan kursor akan berhenti SEBELUM pemisah, bukan sesudahnya.
+                    int cursor = Math.max(0, Math.min(e.getSelectionStart(), raw.length()));
+                    int unitsBefore = 0;
+                    for (int i = 0; i < cursor; i++) {
+                        char c = raw.charAt(i);
+                        if (Character.isDigit(c) || i == sep) unitsBefore++;
+                    }
+                    e.setText(formatted);
+                    e.setSelection(indexAfterUnits(formatted, unitsBefore));
                     editing = false;
-                }
-            }
-        });
-    }
-
-    /** Membuang titik ribuan, menyisakan digit dan satu koma desimal apa adanya. */
-    private static String ungroupPrice(String text) {
-        StringBuilder sb = new StringBuilder();
-        boolean commaSeen = false;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == ',' && !commaSeen) {
-                sb.append(',');
-                commaSeen = true;
-            } else if (Character.isDigit(c)) {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
-    }
-
-    /** Harga: titik ribuan + koma desimal saat tidak difokus, digit polos + koma saat diedit. */
-    static void priceFormatOnBlur(final EditText e) {
-        e.setOnFocusChangeListener(new OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean hasFocus) {
-                if (hasFocus) {
-                    e.setText(ungroupPrice(e.getText().toString()));
-                    e.setSelection(e.getText().length());
-                } else {
-                    e.setText(formatPrice(parsePrice(e.getText().toString())));
                 }
             }
         });
@@ -282,7 +287,7 @@ final class Ui {
 
     /**
      * Filter karakter dibuat longgar (bukan batas digit yang sebenarnya): batas digit asli
-     * ditegakkan oleh digitsOnly()/priceDigitsOnly(), ini hanya jaga-jaga dari teks tempel yang
+     * ditegakkan oleh digitsWithThousands()/priceWithThousands(), ini hanya jaga-jaga dari teks tempel yang
      * sangat panjang.
      */
     private EditText digitInput(String value, float sp, int color) {

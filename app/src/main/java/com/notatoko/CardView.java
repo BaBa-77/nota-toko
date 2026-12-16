@@ -60,8 +60,7 @@ final class CardView {
             // Data lama tersimpan tanpa titik ribuan; tampilkan dengan format yang sama.
             String initialQty = qty.getText().toString().replaceAll("[^0-9]", "");
             if (!initialQty.isEmpty()) qty.setText(Ui.groupThousands(initialQty));
-            Ui.digitsOnly(qty, 9);
-            Ui.formatOnBlur(qty);
+            Ui.digitsWithThousands(qty, 9);
             qty.setGravity(Gravity.CENTER);
             qty.setBackground(ui.box(Ui.CELL, Ui.BORDER, 0));
             qty.setPadding(ui.dp(4), 0, ui.dp(4), 0);
@@ -103,8 +102,7 @@ final class CardView {
         total.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         total.setImeOptions(EditorInfo.IME_ACTION_DONE);
         total.setContentDescription(ui.ctx.getString(R.string.label_total_harga));
-        Ui.digitsOnly(total, 12);
-        Ui.formatOnBlur(total);
+        Ui.digitsWithThousands(total, 12);
         Ui.onChange(total, v -> {
             draft.totalHarga = v;
             onChanged.run();
